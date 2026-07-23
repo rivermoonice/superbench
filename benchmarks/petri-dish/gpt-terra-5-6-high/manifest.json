@@ -1,0 +1,19 @@
+{
+  "benchmark": "petri-dish",
+  "model": {
+    "name": "GPT Terra 5.6 High",
+    "provider": "OpenAI",
+    "version": "5.6"
+  },
+  "run": {
+    "id": "2026-07-10-local",
+    "date": "2026-07-10"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 2,
+    "bytes": 18759
+  },
+  "warnings": []
+}

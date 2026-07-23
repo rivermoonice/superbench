@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Vice City — Procedural City Generator</title>
+  <style>
+    :root { --ink:#f7f1e6; --line:rgba(255,245,223,.18); --panel:rgba(8,16,28,.76); --accent:#ffc45f; --muted:#9eacbb; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#101b2b; }
+    body { color:var(--ink); font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:none; }
+    canvas.dragging { cursor:grabbing; }
+    .panel { position:fixed; z-index:3; border:1px solid var(--line); background:var(--panel); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); box-shadow:0 18px 55px rgba(0,0,0,.22); }
+    #stats { top:22px; left:22px; width:210px; padding:14px 15px 13px; border-radius:15px; }
+    .eyebrow { color:#ffd27a; font:700 9px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.16em; }
+    .stats-title { display:flex; justify-content:space-between; align-items:center; margin-bottom:11px; }
+    .live { display:flex; gap:5px; align-items:center; color:#bdc9d5; font:700 9px/1 ui-monospace,monospace; letter-spacing:.1em; }
+    .dot { width:6px; height:6px; border-radius:50%; background:#67e0ae; box-shadow:0 0 10px #67e0ae; }
+    .stat { display:flex; align-items:baseline; justify-content:space-between; padding:7px 0; border-top:1px solid rgba(255,255,255,.08); }
+    .stat span { color:#abb7c5; font-size:10px; font-weight:650; letter-spacing:.08em; text-transform:uppercase; }
+    .stat strong { font:700 18px/1 ui-monospace,SFMono-Regular,Menlo,monospace; color:#fff5dc; }
+    #fps { position:fixed; right:23px; top:23px; z-index:4; min-width:79px; padding:10px 12px; border-radius:12px; border:1px solid var(--line); background:rgba(8,16,28,.62); color:#c6d2de; font:700 10px/1 ui-monospace,monospace; letter-spacing:.08em; text-align:center; }
+    #fps b { display:block; margin-top:3px; color:#fff3d4; font-size:17px; letter-spacing:0; }
+    #controls { right:22px; top:101px; width:238px; padding:16px; border-radius:17px; }
+    .control-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .control-head h1 { margin:0; font-size:14px; letter-spacing:.06em; text-transform:uppercase; }
+    .mode { padding:4px 6px; border:1px solid rgba(255,205,102,.34); color:#ffd97f; background:rgba(255,196,92,.08); border-radius:999px; font:700 8px/1 ui-monospace,monospace; letter-spacing:.1em; }
+    button { appearance:none; position:relative; display:flex; width:100%; min-height:41px; align-items:center; justify-content:space-between; padding:0 11px; margin:7px 0 0; overflow:hidden; color:#f6f0e5; border:1px solid rgba(255,255,255,.14); border-radius:9px; background:linear-gradient(135deg,rgba(255,255,255,.11),rgba(255,255,255,.035)); cursor:pointer; font:700 11px/1 Inter,ui-sans-serif,sans-serif; text-align:left; transition:transform .16s ease, border-color .16s ease, background .2s ease; }
+    button:hover { transform:translateY(-1px); border-color:rgba(255,208,109,.62); background:linear-gradient(135deg,rgba(255,202,104,.2),rgba(255,255,255,.06)); }
+    button:focus-visible { outline:2px solid #fff0b1; outline-offset:2px; }
+    button .key { color:#ffc865; font:700 9px/1 ui-monospace,monospace; opacity:.9; }
+    button.active { border-color:rgba(255,193,89,.68); background:linear-gradient(135deg,rgba(244,174,64,.3),rgba(255,255,255,.06)); }
+    #legend { right:22px; bottom:21px; max-width:390px; padding:10px 12px; border-radius:10px; color:#c4d0dc; font:700 9px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.06em; text-align:right; text-transform:uppercase; }
+    #quake { position:fixed; z-index:6; left:50%; top:18%; display:grid; place-items:center; min-width:240px; height:55px; transform:translateX(-50%) translateY(-20px); opacity:0; pointer-events:none; border:1px solid rgba(255,115,85,.76); border-radius:999px; background:rgba(82,17,19,.75); color:#ffe4cd; box-shadow:0 0 40px rgba(255,86,52,.35); font:800 16px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.18em; transition:opacity .16s ease,transform .16s ease; }
+    #quake.show { opacity:1; transform:translateX(-50%) translateY(0); }
+    #reduced { position:fixed; z-index:4; bottom:20px; left:22px; display:none; padding:7px 9px; color:#d5e0ea; border:1px solid rgba(211,226,238,.2); border-radius:999px; background:rgba(10,20,34,.66); font:700 9px/1 ui-monospace,monospace; letter-spacing:.08em; }
+    @media (max-width:700px) { #stats { top:12px; left:12px; transform:scale(.9); transform-origin:top left; } #fps { top:13px; right:13px; } #controls { top:auto; right:12px; bottom:12px; width:min(238px,calc(100vw - 24px)); padding:12px; } #legend { display:none; } #reduced { bottom:auto; top:106px; left:13px; } }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition-duration:0.001ms !important; animation-duration:0.001ms !important; } #reduced { display:block; } }
+  </style>
+</head>
+<body>
+  <canvas id="city" aria-label="Interactive isometric city. Drag to pan and use the mouse wheel to zoom."></canvas>
+  <section id="stats" class="panel" aria-label="City statistics">
+    <div class="stats-title"><span class="eyebrow">CITY TELEMETRY</span><span class="live"><i class="dot"></i>LIVE</span></div>
+    <div class="stat"><span>Buildings</span><strong id="buildingCount">0</strong></div>
+    <div class="stat"><span>Population</span><strong id="population">0</strong></div>
+    <div class="stat"><span>Render time</span><strong id="renderTime">0ms</strong></div>
+  </section>
+  <div id="fps" aria-label="Frames per second">FPS<b>--</b></div>
+  <aside id="controls" class="panel" aria-label="City controls">
+    <div class="control-head"><h1>Vice City</h1><span id="timeMode" class="mode">DAYLIGHT</span></div>
+    <button id="regenerate" type="button"><span>Regenerate City</span><span class="key">R</span></button>
+    <button id="dayNight" type="button" aria-pressed="false"><span>Toggle Day / Night</span><span class="key">N</span></button>
+    <button id="earthquake" type="button"><span>Earthquake Mode</span><span class="key">E</span></button>
+    <button id="traffic" type="button" aria-pressed="false"><span>Enable Traffic</span><span class="key">T</span></button>
+  </aside>
+  <div id="legend" class="panel">REGENERATE · DAY/NIGHT · EARTHQUAKE · TRAFFIC · SCROLL TO ZOOM · DRAG TO PAN</div>
+  <div id="reduced">REDUCED MOTION</div>
+  <div id="quake" role="status" aria-live="polite">EARTHQUAKE</div>
+  <script>
+  (() => {
+    'use strict';
+    const canvas = document.querySelector('#city');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const $ = (selector) => document.querySelector(selector);
+    const out = { buildings: $('#buildingCount'), population: $('#population'), render: $('#renderTime'), fps: $('#fps b') };
+    const controls = { regenerate: $('#regenerate'), dayNight: $('#dayNight'), earthquake: $('#earthquake'), traffic: $('#traffic'), timeMode: $('#timeMode'), quake: $('#quake') };
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const WORLD = 20, ROAD = 0.78, ROAD_LINES = [0, 5, 10, 15, 20];
+    const TYPES = {
+      residential: { roof:'#cb8060', sun:'#b9664e', shade:'#75404b', window:'#6b9cb1', density:1.2 },
+      commercial: { roof:'#c9a265', sun:'#b77e49', shade:'#71513e', window:'#8fb8cb', density:1.75 },
+      industrial: { roof:'#999a91', sun:'#777e7d', shade:'#49585f', window:'#8ba3a3', density:.6 },
+      mixed: { roof:'#b97878', sun:'#9d5d64', shade:'#65404c', window:'#93bbcf', density:1.45 },
+      landmark: { roof:'#e1ba6d', sun:'#bd7a41', shade:'#55425e', window:'#b7d9e0', density:2.5 }
+    };
+    let width = 0, height = 0, dpr = 1;
+    let city = [], cars = [], trees = [], seed = 1;
+    let zoom = 1, pan = { x: 0, y: 0 }, drag = null;
+    let dayTarget = 1, day = 1, trafficOn = false, quakeUntil = 0, bornAt = performance.now();
+    let last = performance.now(), fpsFrames = 0, fpsElapsed = 0, lastFrame = 16;
+
+    function hash(value) { const n = Math.sin(value * 918.731 + 78.233) * 43758.5453; return n - Math.floor(n); }
+    function random() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    const range = (a, b) => a + random() * (b - a);
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const mix = (a,b,t) => a + (b-a)*t;
+    function hexToRgb(hex) { const v = hex.replace('#',''); return [parseInt(v.slice(0,2),16),parseInt(v.slice(2,4),16),parseInt(v.slice(4,6),16)]; }
+    function blend(a,b,t) { const aa=hexToRgb(a), bb=hexToRgb(b); return `rgb(${Math.round(mix(aa[0],bb[0],t))} ${Math.round(mix(aa[1],bb[1],t))} ${Math.round(mix(aa[2],bb[2],t))})`; }
+    function resize() { dpr = Math.min(window.devicePixelRatio || 1, 2); width = innerWidth; height = innerHeight; canvas.width = Math.round(width*dpr); canvas.height = Math.round(height*dpr); canvas.style.width = `${width}px`; canvas.style.height = `${height}px`; ctx.setTransform(dpr,0,0,dpr,0,0); }
+    addEventListener('resize', resize, { passive:true }); resize();
+
+    function camera() { return { x: width * .47 + pan.x, y: height * .39 + pan.y, unit: Math.min(width, height) * .0355 * zoom, vertical: Math.min(width, height) * .028 * zoom }; }
+    function point(x,z,y=0, sway=0) { const c=camera(); return [c.x + (x-z)*c.unit + sway*(y?1:0), c.y + (x+z)*c.unit*.5 - y*c.vertical]; }
+    function polygon(points, fill, stroke) { ctx.beginPath(); points.forEach((p,i) => i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1])); ctx.closePath(); if(fill) { ctx.fillStyle=fill; ctx.fill(); } if(stroke) { ctx.strokeStyle=stroke; ctx.stroke(); } }
+    function quad(a,b,c,d,fill) { polygon([a,b,c,d],fill); }
+    function roadBand(x1,z1,x2,z2, fill) { polygon([point(x1,z1),point(x2,z1),point(x2,z2),point(x1,z2)],fill); }
+    function easeOutBack(t) { const c1=1.70158,c3=c1+1; return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2); }
+    function visibleProgress(building, now) { if(reduceMotion.matches) return 1; return clamp((now - bornAt - building.row * 50) / 430, 0, 1); }
+
+    function chooseType(blockX, blockZ) {
+      if (blockX === 2 && blockZ === 1) return 'landmark';
+      if ((blockX === 0 && blockZ === 3) || (blockX === 3 && blockZ === 0)) return 'industrial';
+      const choices = blockX === blockZ ? ['residential','residential','mixed','commercial'] : ['residential','commercial','mixed','mixed','industrial'];
+      return pick(choices);
+    }
+    function addBlockBuildings(blockX, blockZ, type) {
+      const left=blockX*5+ROAD*.72, top=blockZ*5+ROAD*.72, span=5-ROAD*1.45;
+      if (type === 'landmark') {
+        city.push({ kind:'plaza', x:left+.15, z:top+.15, w:span-.3, d:span-.3, row:blockZ, phase:random()*8 });
+        const tx=left+span*.55, tz=top+span*.42;
+        city.push({ kind:'building', type, x:tx, z:tz, w:1.18, d:1.18, h:27, roof:'spire', row:blockZ, phase:random()*8, windows:4 });
+        return;
+      }
+      if ((blockX === 1 && blockZ === 2) || (blockX === 3 && blockZ === 2)) {
+        city.push({ kind:'park', x:left+.1, z:top+.1, w:span-.2, d:span-.2, row:blockZ, phase:random()*8 });
+        for(let t=0;t<13;t++) trees.push({ x:left+.35+random()*(span-.7), z:top+.35+random()*(span-.7), s:range(.58,.98), hue:random() });
+        return;
+      }
+      const cols=pick([2,2,3]), rows=pick([2,2,3]);
+      const cellW=span/cols, cellD=span/rows;
+      for(let r=0;r<rows;r++) for(let col=0;col<cols;col++) {
+        if(random()<.08) { trees.push({x:left+(col+.5)*cellW,z:top+(r+.5)*cellD,s:range(.6,.9),hue:random()}); continue; }
+        const w=cellW*range(.64,.86), d=cellD*range(.64,.86);
+        const h=type==='industrial' ? range(2.4,6.4) : range(3.2,13.5)*(type==='commercial'?1.18:1);
+        city.push({ kind:'building', type, x:left+col*cellW+(cellW-w)/2, z:top+r*cellD+(cellD-d)/2, w,d,h, roof:pick(['flat','steps','crown']), row:blockZ, phase:random()*9, windows:Math.floor(range(2,5)) });
+      }
+    }
+    function generateCars() {
+      cars=[];
+      for(let i=0;i<40;i++) {
+        const alongX=random()>.5, street=pick(ROAD_LINES.slice(1,-1));
+        cars.push({ axis:alongX?'x':'z', line:street+(random()>.5?ROAD*.25:-ROAD*.25), t:random()*WORLD, speed:range(2.1,4.5), color:pick(['#f46c58','#f4b84d','#4cc5ce','#ece4d2','#5d89db','#d06c9b']), hold:0, lastCross:-1, direction:random()>.5?1:-1 });
+      }
+    }
+    function regenerate() {
+      const started=performance.now(); seed=(Math.random()*0xffffffff)>>>0; city=[]; cars=[]; trees=[]; bornAt=started;
+      for(let z=0;z<4;z++) for(let x=0;x<4;x++) addBlockBuildings(x,z,chooseType(x,z));
+      generateCars();
+      const buildings=city.filter(v=>v.kind==='building').length;
+      const people=Math.round(city.reduce((total,v)=>total+(v.kind==='building'?v.h*TYPES[v.type].density*58:0),0)/50)*50;
+      out.buildings.textContent=String(buildings); out.population.textContent=people.toLocaleString('en-US'); out.render.textContent=`${Math.max(1,Math.round(performance.now()-started))}ms`;
+    }
+
+    function drawSky() {
+      const g=ctx.createLinearGradient(0,0,0,height*.72);
+      g.addColorStop(0,blend('#0b1b35','#081023',1-day));
+      g.addColorStop(.52,blend('#8cb9db','#172a4b',1-day));
+      g.addColorStop(1,blend('#e7b77d','#f09c57',1-day));
+      ctx.fillStyle=g; ctx.fillRect(0,0,width,height);
+      const glow=ctx.createRadialGradient(width*.62,height*.15,0,width*.62,height*.15,height*.55);
+      glow.addColorStop(0,`rgba(255,209,128,${.26*day})`); glow.addColorStop(1,'rgba(255,199,102,0)'); ctx.fillStyle=glow; ctx.fillRect(0,0,width,height);
+      if(day<.7) {
+        const alpha=(.7-day)/.7; ctx.fillStyle=`rgba(246,238,204,${alpha})`; ctx.beginPath(); ctx.arc(width*.66,height*.17,18,0,Math.PI*2); ctx.fill();
+        for(let i=0;i<44;i++) { const x=hash(i*4.77+1)*width, y=hash(i*7.12+4)*height*.45; const a=alpha*hash(i*2.2); ctx.fillStyle=`rgba(255,255,237,${a})`; ctx.fillRect(x,y,1.2,1.2); }
+      }
+      const haze=ctx.createLinearGradient(0,height*.2,0,height*.7); haze.addColorStop(0,'rgba(255,190,116,0)'); haze.addColorStop(1,`rgba(15,31,54,${.12+.2*(1-day)})`); ctx.fillStyle=haze; ctx.fillRect(0,0,width,height);
+    }
+    function drawGround() {
+      polygon([point(-3,-3),point(WORLD+3,-3),point(WORLD+3,WORLD+3),point(-3,WORLD+3)], blend('#8eaa82','#152a3e',1-day));
+      for(const x of ROAD_LINES) roadBand(x-ROAD/2,-3,x+ROAD/2,WORLD+3,blend('#5d6d68','#293746',1-day));
+      for(const z of ROAD_LINES) roadBand(-3,z-ROAD/2,WORLD+3,z+ROAD/2,blend('#596a65','#283644',1-day));
+      ctx.lineWidth=1; ctx.strokeStyle=`rgba(255,231,171,${.12+.18*day})`;
+      for(const x of ROAD_LINES) { ctx.beginPath(); const a=point(x-ROAD*.12,-2), b=point(x-ROAD*.12,WORLD+2); ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke(); }
+      for(const z of ROAD_LINES) { ctx.beginPath(); const a=point(-2,z-ROAD*.12), b=point(WORLD+2,z-ROAD*.12); ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke(); }
+      for(const x of ROAD_LINES.slice(1,-1)) for(const z of ROAD_LINES.slice(1,-1)) {
+        ctx.strokeStyle=`rgba(255,237,190,${.15+.18*day})`; ctx.lineWidth=1;
+        for(let n=-2;n<=2;n++) { const a=point(x+n*.18,z-ROAD*.37), b=point(x+n*.18,z+ROAD*.37); ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke(); }
+      }
+    }
+    function drawPark(v) {
+      const land=blend('#6f956c','#234b48',1-day); polygon([point(v.x,v.z),point(v.x+v.w,v.z),point(v.x+v.w,v.z+v.d),point(v.x,v.z+v.d)],land,`rgba(235,255,199,.16)`);
+      const path=blend('#d7c99a','#567074',1-day); polygon([point(v.x+v.w*.44,v.z),point(v.x+v.w*.56,v.z),point(v.x+v.w*.56,v.z+v.d),point(v.x+v.w*.44,v.z+v.d)],path);
+      polygon([point(v.x,v.z+v.d*.44),point(v.x+v.w,v.z+v.d*.44),point(v.x+v.w,v.z+v.d*.56),point(v.x,v.z+v.d*.56)],path);
+    }
+    function drawPlaza(v) {
+      polygon([point(v.x,v.z),point(v.x+v.w,v.z),point(v.x+v.w,v.z+v.d),point(v.x,v.z+v.d)], blend('#c8b996','#46566a',1-day),`rgba(255,239,188,.2)`);
+      const cx=v.x+v.w*.32, cz=v.z+v.d*.34, s=Math.min(v.w,v.d)*.36;
+      polygon([point(cx,cz),point(cx+s,cz),point(cx+s,cz+s),point(cx,cz+s)],blend('#77a89b','#345a67',1-day));
+      const p=point(cx+s*.5,cz+s*.5,.14); ctx.fillStyle=blend('#f2dfab','#ffd976',1-day); ctx.beginPath();ctx.arc(p[0],p[1],4*zoom,0,Math.PI*2);ctx.fill();
+    }
+    function drawTree(tree) {
+      const base=point(tree.x,tree.z); const top=point(tree.x,tree.z,tree.s*1.8); const r=camera().unit*.25*tree.s;
+      ctx.fillStyle=blend('#4e5542','#182f35',1-day); ctx.fillRect(base[0]-1,top[1],2,base[1]-top[1]);
+      ctx.fillStyle=blend(tree.hue>.5?'#447254':'#5d8253',tree.hue>.5?'#1d5b58':'#24514b',1-day); ctx.beginPath();ctx.ellipse(top[0],top[1],r,r*.52,0,0,Math.PI*2);ctx.fill();
+    }
+    function buildingColors(type) { const t=TYPES[type]; return { roof:blend(t.roof,'#172a43',1-day), sun:blend(t.sun,'#203451',1-day), shade:blend(t.shade,'#102236',1-day), trim:blend('#f0cf91','#32506b',1-day), window:blend(t.window,'#ffd273',1-day) }; }
+    function drawBuilding(v, now) {
+      const appearing=visibleProgress(v,now); if(!appearing) return;
+      const amount=reduceMotion.matches?1:easeOutBack(appearing); const h=v.h*Math.max(.01,amount);
+      const quakePower=quakeUntil>now?(quakeUntil-now)/3000:0;
+      const sway=reduceMotion.matches?0:Math.sin(now*.032+v.phase)*quakePower*h*.28*zoom;
+      const a=point(v.x,v.z), b=point(v.x+v.w,v.z), c=point(v.x+v.w,v.z+v.d), d=point(v.x,v.z+v.d);
+      const A=point(v.x,v.z,h,sway), B=point(v.x+v.w,v.z,h,sway), C=point(v.x+v.w,v.z+v.d,h,sway), D=point(v.x,v.z+v.d,h,sway);
+      const shades=buildingColors(v.type);
+      if(day>.05) { const offset=(h*.66+3)*zoom; polygon([b,c,d,a].map(p=>[p[0]+offset,p[1]+offset*.26]),`rgba(33,42,46,${.10*day})`); }
+      quad(B,C,c,b,shades.sun); quad(C,D,d,c,shades.shade); quad(A,B,C,D,shades.roof);
+      if(v.roof==='steps' && h>4) { const inset=Math.min(v.w,v.d)*.16; const stepH=h*.14; quad(point(v.x+inset,v.z+inset,h+stepH,sway),point(v.x+v.w-inset,v.z+inset,h+stepH,sway),point(v.x+v.w-inset,v.z+v.d-inset,h+stepH,sway),point(v.x+inset,v.z+v.d-inset,h+stepH,sway),shades.trim); }
+      if(v.roof==='crown' && h>6) { const top=point(v.x+v.w*.5,v.z+v.d*.5,h+.75,sway); ctx.fillStyle=shades.trim; ctx.fillRect(top[0]-1.5,top[1]-9*zoom,3,9*zoom); }
+      if(v.roof==='spire') { const top=point(v.x+v.w*.5,v.z+v.d*.5,h+.5,sway); ctx.fillStyle=day>.3?'#f5d78e':'#ffe19a'; ctx.beginPath();ctx.moveTo(top[0],top[1]-21*zoom);ctx.lineTo(top[0]-4*zoom,top[1]);ctx.lineTo(top[0]+4*zoom,top[1]);ctx.closePath();ctx.fill(); }
+      const levels=Math.max(1,Math.floor(h/1.9)), cols=Math.max(1,v.windows);
+      if(day<.78 || v.type==='commercial') {
+        const intensity=Math.max(.18,1-day);
+        for(let level=1;level<levels;level++) for(let col=0;col<cols;col++) {
+          if(hash((v.x+col*4.1)*7+(v.z+level)*3.3)<.26 && day>.55) continue;
+          const fy=level/levels, f0=col/cols+.13/cols, f1=(col+1)/cols-.13/cols;
+          const y0=h*(1-fy)+.12, y1=y0+h/levels*.32;
+          quad(point(v.x+v.w,v.z+v.d*f0,y0,sway),point(v.x+v.w,v.z+v.d*f1,y0,sway),point(v.x+v.w,v.z+v.d*f1,y1,sway),point(v.x+v.w,v.z+v.d*f0,y1,sway),`rgba(${day<.78?'255,211,113':'112,178,195'},${intensity})`);
+          quad(point(v.x+v.w*f0,v.z+v.d,y0,sway),point(v.x+v.w*f1,v.z+v.d,y0,sway),point(v.x+v.w*f1,v.z+v.d,y1,sway),point(v.x+v.w*f0,v.z+v.d,y1,sway),`rgba(${day<.78?'255,207,105':'96,159,180'},${intensity*.88})`);
+        }
+      }
+    }
+    function updateCars(dt) {
+      if(!trafficOn || reduceMotion.matches) return;
+      for(const car of cars) {
+        if(car.hold>0) { car.hold-=dt; continue; }
+        const before=car.t; car.t += car.speed*dt*.001*car.direction;
+        if(car.t<-.8 || car.t>WORLD+.8) { car.direction*=-1; car.t=clamp(car.t,-.8,WORLD+.8); }
+        for(const crossing of ROAD_LINES.slice(1,-1)) if(Math.abs(car.t-crossing)<.08 && Math.abs(before-crossing)>.08 && car.lastCross!==crossing) { car.lastCross=crossing; if(random()<.45) car.hold=range(130,420); }
+      }
+    }
+    function drawCar(car) {
+      const x=car.axis==='x'?car.t:car.line, z=car.axis==='z'?car.t:car.line;
+      const long=.31, short=.13;
+      let points;
+      if(car.axis==='x') points=[point(x-long,z-short,.06),point(x+long,z-short,.06),point(x+long,z+short,.06),point(x-long,z+short,.06)];
+      else points=[point(x-short,z-long,.06),point(x+short,z-long,.06),point(x+short,z+long,.06),point(x-short,z+long,.06)];
+      polygon(points,car.color,`rgba(0,0,0,.28)`);
+      const lights=day<.55; if(lights) { ctx.fillStyle='#fff0b4'; const p=points[car.direction>0?1:0]; ctx.beginPath();ctx.arc(p[0],p[1],1.3*zoom,0,Math.PI*2);ctx.fill(); }
+    }
+    function drawStreetLights() {
+      if(day>.72) return;
+      for(const x of ROAD_LINES.slice(1,-1)) for(const z of ROAD_LINES.slice(1,-1)) {
+        const p=point(x+ROAD*.42,z+ROAD*.42,.05); ctx.fillStyle=`rgba(255,190,79,${.76*(1-day)})`;ctx.beginPath();ctx.arc(p[0],p[1],2.4*zoom,0,Math.PI*2);ctx.fill();
+        const glow=ctx.createRadialGradient(p[0],p[1],0,p[0],p[1],18*zoom); glow.addColorStop(0,`rgba(255,187,75,${.24*(1-day)})`);glow.addColorStop(1,'rgba(255,187,75,0)');ctx.fillStyle=glow;ctx.fillRect(p[0]-20*zoom,p[1]-20*zoom,40*zoom,40*zoom);
+      }
+    }
+    function draw(now) {
+      const dt=Math.min(48,now-last); last=now; lastFrame=dt; fpsFrames++; fpsElapsed+=dt;
+      day += (dayTarget-day)*Math.min(1,dt*.0032);
+      updateCars(dt); drawSky();
+      const quakePower=quakeUntil>now?(quakeUntil-now)/3000:0;
+      ctx.save();
+      if(quakePower && !reduceMotion.matches) { const shake=Math.sin(now*.073)*quakePower*9; ctx.translate(shake,Math.cos(now*.09)*quakePower*5); }
+      drawGround();
+      const drawables=[...city,...trees.map(t=>({kind:'tree',...t}))].sort((a,b)=>(a.z+(a.d||0))+(a.x+(a.w||0))-(b.z+(b.d||0))-(b.x+(b.w||0)));
+      for(const item of drawables) { if(item.kind==='building') drawBuilding(item,now); else if(item.kind==='park') drawPark(item); else if(item.kind==='plaza') drawPlaza(item); else if(item.kind==='tree') drawTree(item); }
+      if(trafficOn) for(const car of cars) drawCar(car);
+      drawStreetLights(); ctx.restore();
+      if(quakeUntil && now>=quakeUntil) { quakeUntil=0; controls.quake.classList.remove('show'); }
+      if(fpsElapsed>1000) { out.fps.textContent=Math.round(fpsFrames*1000/fpsElapsed);fpsFrames=0;fpsElapsed=0; }
+      requestAnimationFrame(draw);
+    }
+    function toggleNight() { dayTarget=dayTarget>.5?0:1; controls.dayNight.classList.toggle('active',dayTarget<.5); controls.dayNight.setAttribute('aria-pressed',String(dayTarget<.5)); controls.timeMode.textContent=dayTarget<.5?'NIGHTFALL':'DAYLIGHT'; }
+    function toggleTraffic() { trafficOn=!trafficOn; controls.traffic.classList.toggle('active',trafficOn);controls.traffic.setAttribute('aria-pressed',String(trafficOn)); controls.traffic.firstElementChild.textContent=trafficOn?'Disable Traffic':'Enable Traffic'; }
+    function earthquake() { if(reduceMotion.matches) return; quakeUntil=performance.now()+3000; controls.quake.classList.add('show'); setTimeout(()=>controls.quake.classList.remove('show'),3000); }
+    controls.regenerate.addEventListener('click',regenerate); controls.dayNight.addEventListener('click',toggleNight); controls.traffic.addEventListener('click',toggleTraffic); controls.earthquake.addEventListener('click',earthquake);
+    canvas.addEventListener('wheel',(event)=>{ event.preventDefault(); const previous=zoom; zoom=clamp(zoom*(event.deltaY>0?.91:1.1),.48,1.8); const ratio=zoom/previous; pan.x=(pan.x-(event.clientX-width*.47)) * ratio+(event.clientX-width*.47); pan.y=(pan.y-(event.clientY-height*.39))*ratio+(event.clientY-height*.39); },{passive:false});
+    canvas.addEventListener('pointerdown',(event)=>{ drag={x:event.clientX,y:event.clientY}; canvas.classList.add('dragging'); canvas.setPointerCapture(event.pointerId); });
+    canvas.addEventListener('pointermove',(event)=>{ if(!drag) return; pan.x+=event.clientX-drag.x;pan.y+=event.clientY-drag.y;drag={x:event.clientX,y:event.clientY}; });
+    function stopDrag() { drag=null;canvas.classList.remove('dragging'); } canvas.addEventListener('pointerup',stopDrag);canvas.addEventListener('pointercancel',stopDrag);
+    addEventListener('keydown',(event)=>{ if(event.ctrlKey||event.metaKey||event.altKey) return; const key=event.key.toLowerCase(); if(key==='r') regenerate(); if(key==='n') toggleNight(); if(key==='e') earthquake(); if(key==='t') toggleTraffic(); });
+    reduceMotion.addEventListener?.('change',()=>{ if(reduceMotion.matches) { quakeUntil=0;controls.quake.classList.remove('show'); } });
+    regenerate(); requestAnimationFrame(draw);
+  })();
+  </script>
+</body>
+</html>

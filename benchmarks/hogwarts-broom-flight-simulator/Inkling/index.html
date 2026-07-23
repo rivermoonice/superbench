@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hogwarts Broom Flight Simulator — Inkling Benchmark</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&display=swap');
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; background:#060810; color:#e8dcc8; font-family:'Cormorant Garamond', Georgia, serif; user-select:none; }
+#canvas { position:fixed; inset:0; z-index:1; }
+#start-overlay { position:fixed; z-index:30; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:linear-gradient(180deg, rgba(6,8,14,0.6) 0%, rgba(4,6,10,0.85) 100%); pointer-events:auto; }
+#start-overlay h1 { font-family:'Cinzel', serif; font-weight:900; font-size:42px; letter-spacing:8px; color:#c9a96e; text-transform:uppercase; text-shadow:0 0 40px rgba(201,169,110,0.3), 0 0 80px rgba(201,169,110,0.15); margin-bottom:8px; }
+#start-overlay h2 { font-family:'Cinzel', serif; font-weight:400; font-size:16px; letter-spacing:4px; color:#a89060; opacity:0.8; margin-bottom:40px; }
+#start-overlay button { font-family:'Cinzel', serif; font-size:14px; letter-spacing:3px; padding:16px 40px; border:1px solid rgba(201,169,110,0.35); background:rgba(201,169,110,0.08); color:#c9a96e; border-radius:2px; cursor:pointer; transition:all 0.3s ease; box-shadow:0 0 30px rgba(201,169,110,0.1); }
+#start-overlay button:hover { background:rgba(201,169,110,0.2); border-color:rgba(201,169,110,0.7); box-shadow:0 0 50px rgba(201,169,110,0.25); }
+.hud { position:fixed; top:18px; right:18px; z-index:20; background:rgba(6,8,14,0.75); padding:12px 20px; border-radius:8px; border:1px solid rgba(180,160,100,0.14); font-family:'Cinzel', serif; font-size:11px; letter-spacing:1.5px; color:#c9a96e; text-align:center; box-shadow:0 4px 24px rgba(0,0,0,0.7); pointer-events:none; }
+.hud .route { margin-top:4px; color:#88aacc; font-size:13px; font-weight:700; letter-spacing:2px; }
+.controls-hint { position:fixed; bottom:22px; left:18px; z-index:20; font-size:13px; color:rgba(220,210,190,0.4); pointer-events:none; text-shadow:0 0 8px rgba(0,0,0,0.6); letter-spacing:0.5px; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<div id="canvas"></div>
+<div id="start-overlay">
+  <h1>Hogwarts Broom Flight</h1>
+  <h2>A Cinematic Aerial Tour</h2>
+  <button id="btn-start">Begin Flight</button>
+</div>
+<div class="hud">
+  <div>FPS: <span id="fps">--</span></div>
+  <div>SPEED: <span id="speed">--</span></div>
+  <div>CAM: <span id="cam-mode">Cinematic</span></div>
+  <div class="route">Route: <span id="route-name">Castle Arrival</span></div>
+</div>
+<div class="controls-hint">Auto-flight · Space pause · ← → routes · M camera · F speed</div>
+
+<script>
+(function() {
+'use strict';
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const container = document.getElementById('canvas');
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x060810);
+// Fog closer for cinematic depth
+scene.fog = new THREE.FogExp2(0x080c14, 0.008);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 300);
+camera.position.set(15, 12, 45);
+
+// === LIGHTING ===
+const moon = new THREE.DirectionalLight(0xb0c0d8, 1.0);
+moon.position.set(20, 40, -30);
+moon.castShadow = true;
+moon.shadow.mapSize.width = 1024;
+moon.shadow.mapSize.height = 1024;
+moon.shadow.camera.left = -60; moon.shadow.camera.right = 60;
+moon.shadow.camera.top = 60; moon.shadow.camera.bottom = -60;
+moon.shadow.camera.near = 0.5; moon.shadow.camera.far = 200;
+scene.add(moon);
+
+const warmAmbient = new THREE.AmbientLight(0x332211, 0.35);
+scene.add(warmAmbient);
+
+const blueAmbient = new THREE.HemisphereLight(0x8899aa, 0x1a0f14, 0.5);
+scene.add(blueAmbient);
+
+// Torch lights near castle
+const torchColor = 0xffaa66;
+const torchPositions = [
+  [-20, 6, -15], [-10, 6, -18], [0, 8, -22], [10, 6, -18], [20, 6, -15],
+  [-15, 10, 5], [15, 10, 5], [0, 12, -5], [-8, 8, -25], [8, 8, -25]
+];
+torchPositions.forEach(p => {
+  const t = new THREE.PointLight(torchColor, 3, 40);
+  t.position.set(p[0], p[1], p[2]);
+  scene.add(t);
+});
+
+// === TERRAIN ===
+const terrainMat = new THREE.MeshStandardMaterial({ color: 0x1a1814, roughness: 0.95, metalness: 0.02 });
+const terrain = new THREE.Mesh(new THREE.PlaneGeometry(300, 300, 60, 60), terrainMat);
+terrain.rotation.x = -Math.PI / 2;
+terrain.receiveShadow = true;
+scene.add(terrain);
+
+// === CASTLE ===
+// Large multi-tower castle with recognizable silhouette
+function tower(x, z, h, r) {
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, h, 12), new THREE.MeshStandardMaterial({ color: 0x252228, roughness: 0.85, metalness: 0.15 }));
+  t.position.set(x, h / 2, z); t.castShadow = true; scene.add(t);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(r, r * 1.5, 12), new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.8, metalness: 0.1 }));
+  roof.position.set(x, h + r * 0.6, z); roof.castShadow = true; scene.add(roof);
+}
+
+// Main castle towers
+const towerPositions = [
+  [-18, -22, 14], [-6, -22, 18], [6, -22, 18], [18, -22, 14],
+  [-20, -8, 8], [-8, -8, 12], [8, -8, 12], [20, -8, 8],
+  [-22, 10, 6], [-8, 10, 10], [8, 10, 10], [22, 10, 6]
+];
+towerPositions.forEach(p => tower(p[0], p[2], 16 + Math.random() * 8, 2.5 + Math.random() * 0.8));
+
+// Main keep body
+const keepBody = new THREE.Mesh(
+  new THREE.BoxGeometry(45, 16, 35),
+  new THREE.MeshStandardMaterial({ color: 0x232228, roughness: 0.9, metalness: 0.1 })
+);
+keepBody.position.set(0, 8, -10);
+keepBody.castShadow = true; keepBody.receiveShadow = true;
+scene.add(keepBody);
+
+// Keep roof
+const keepRoof = new THREE.Mesh(
+  new THREE.BoxGeometry(50, 2, 40),
+  new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.85, metalness: 0.05 })
+);
+keepRoof.position.set(0, 17, -10);
+scene.add(keepRoof);
+
+// Arch entrance
+const arch = new THREE.Mesh(
+  new THREE.BoxGeometry(6, 8, 2),
+  new THREE.MeshStandardMaterial({ color: 0x1a1814, roughness: 0.9 })
+);
+arch.position.set(0, 4, 7);
+scene.add(arch);
+
+// Stone bridge
+const bridgeBody = new THREE.Mesh(
+  new THREE.BoxGeometry(20, 1, 8),
+  new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.85 })
+);
+bridgeBody.position.set(0, 5, 30);
+scene.add(bridgeBody);
+
+const bridgeArch = new THREE.Mesh(
+  new THREE.TorusGeometry(6, 0.5, 8, 8),
+  new THREE.MeshStandardMaterial({ color: 0x232228 })
+);
+bridgeArch.rotation.x = Math.PI / 2;
+bridgeArch.position.set(0, 7.5, 30);
+scene.add(bridgeArch);
+
+// === STADIUM ===
+// Large Quidditch-style stadium
+const stadiumBase = new THREE.Mesh(
+  new THREE.CylinderGeometry(30, 34, 6, 32),
+  new THREE.MeshStandardMaterial({ color: 0x2a2528, roughness: 0.9 })
+);
+stadiumBase.position.set(-70, 3, -10);
+scene.add(stadiumBase);
+
+// Spectator towers
+for (let i = 0; i < 8; i++) {
+  const angle = (i / 8) * Math.PI * 2;
+  const tx = -70 + Math.cos(angle) * 32;
+  const tz = -10 + Math.sin(angle) * 32;
+  const tw = new THREE.Mesh(
+    new THREE.BoxGeometry(5, 18, 5),
+    new THREE.MeshStandardMaterial({ color: 0x232228, roughness: 0.9 })
+  );
+  tw.position.set(tx, 9, tz);
+  tw.castShadow = true;
+  scene.add(tw);
+}
+
+// Circular hoops
+const hoopColors = [0xaa3333, 0x3333aa, 0x33aa33];
+for (let i = 0; i < 3; i++) {
+  const hoop = new THREE.Mesh(
+    new THREE.TorusGeometry(6 + i * 2, 0.4, 12, 24),
+    new THREE.MeshStandardMaterial({ color: hoopColors[i], emissive: hoopColors[i], emissiveIntensity: 0.4 })
+  );
+  hoop.rotation.x = Math.PI / 2;
+  hoop.position.set(-70 + i * 10, 10 + i * 4, -10);
+  scene.add(hoop);
+}
+
+// Open pitch
+const pitch = new THREE.Mesh(
+  new THREE.CylinderGeometry(18, 18, 0.1, 24),
+  new THREE.MeshStandardMaterial({ color: 0x223322, roughness: 0.7 })
+);
+pitch.position.set(-70, 0.05, -10);
+scene.add(pitch);
+
+// Colored banners
+for (let i = 0; i < 12; i++) {
+  const banner = new THREE.Mesh(
+    new THREE.BoxGeometry(0.4, 6, 2),
+    new THREE.MeshStandardMaterial({ color: 0xaa5555, emissive: 0xaa2222 })
+  );
+  banner.position.set(-60 + (i % 6) * 6, 3, -25 + (i > 5 ? 15 : -15));
+  scene.add(banner);
+}
+
+// === DARK FOREST ===
+function twistedTree(x, z, scale = 1) {
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3 * scale, 0.5 * scale, 8 * scale, 7),
+    new THREE.MeshStandardMaterial({ color: 0x1a150a, roughness: 1 })
+  );
+  trunk.position.set(x, 4 * scale, z);
+  trunk.castShadow = true;
+  scene.add(trunk);
+  const crown = new THREE.Mesh(
+    new THREE.SphereGeometry(2.5 * scale, 8, 6),
+    new THREE.MeshStandardMaterial({ color: 0x0a1508, roughness: 1 })
+  );
+  crown.position.set(x, 8 * scale, z);
+  scene.add(crown);
+}
+// Dense forest area
+for (let i = 0; i < 80; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const r = 50 + Math.random() * 30;
+  twistedTree(Math.cos(a) * r, Math.sin(a) * r, 0.8 + Math.random() * 0.7);
+}
+
+// Glowing eyes in forest (small point lights with spheres)
+for (let i = 0; i < 15; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const r = 60 + Math.random() * 25;
+  const glow = new THREE.PointLight(0xff2200, 0.3, 15);
+  glow.position.set(Math.cos(a) * r, 3, Math.sin(a) * r);
+  scene.add(glow);
+  const eye = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3, 6, 4),
+    new THREE.MeshStandardMaterial({ color: 0xff2200, emissive: 0xff2200, emissiveIntensity: 2 })
+  );
+  eye.position.copy(glow.position);
+  scene.add(eye);
+}
+
+// === LAKE ===
+const lakeMat = new THREE.MeshStandardMaterial({
+  color: 0x112233,
+  roughness: 0.1,
+  metalness: 0.7,
+  emissive: 0x112233,
+  emissiveIntensity: 0.15
+});
+const lake = new THREE.Mesh(new THREE.PlaneGeometry(120, 50), lakeMat);
+lake.rotation.x = -Math.PI / 2;
+lake.position.set(60, 0.2, -10);
+scene.add(lake);
+
+// Lake shimmer particles
+const shimmerCount = 300;
+const shimmerGeo = new THREE.BufferGeometry();
+const shimmerArr = new Float32Array(shimmerCount * 3);
+shimmerGeo.setAttribute('position', new THREE.BufferAttribute(shimmerArr, 3));
+shimmerGeo.setAttribute('velocity', new THREE.BufferAttribute(new Float32Array(shimmerCount * 2).fill(0.01 + Math.random() * 0.03), 1));
+const shimmerMat = new THREE.PointsMaterial({ color: 0x88aacc, size: 0.4, transparent: true, opacity: 0.6 });
+const shimmer = new THREE.Points(shimmerGeo, shimmerMat);
+scene.add(shimmer);
+
+// === BROOM RIDER ===
+const riderGroup = new THREE.Group();
+scene.add(riderGroup);
+
+// Broom stick (long thin box)
+const broom = new THREE.Mesh(
+  new THREE.BoxGeometry(0.08, 3.5, 0.08),
+  new THREE.MeshStandardMaterial({ color: 0x4a3018, roughness: 0.9 })
+);
+broom.position.set(0, 0.8, -0.8);
+riderGroup.add(broom);
+
+// Rider body (small box with rounded feel)
+const body = new THREE.Mesh(
+  new THREE.BoxGeometry(0.6, 1.2, 0.35),
+  new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 0.8 })
+);
+body.position.set(0, 1.6, -0.2);
+riderGroup.add(body);
+
+// Cloak (triangular plane behind)
+const cloakGeo = new THREE.BufferGeometry();
+const cloakVertices = new Float32Array([
+  0, 2, -0.3,
+  -1.2, 1.2, -0.8,
+  1.2, 1.2, -0.8
+]);
+cloakGeo.setAttribute('position', new THREE.BufferAttribute(cloakVertices, 3));
+cloakGeo.computeVertexNormals();
+const cloak = new THREE.Mesh(
+  cloakGeo,
+  new THREE.MeshStandardMaterial({ color: 0x1a0a12, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x11051a, emissiveIntensity: 0.3 })
+);
+cloak.position.set(0, 1.4, -0.3);
+riderGroup.add(cloak);
+
+// Head
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.35, 10, 8),
+  new THREE.MeshStandardMaterial({ color: 0xe8c0a0, roughness: 0.6 })
+);
+head.position.set(0, 2.1, -0.2);
+riderGroup.add(head);
+
+// Scarf (trailing ribbon)
+const scarfCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 1.9, -0.35),
+  new THREE.Vector3(-0.8, 1.5, -1.2),
+  new THREE.Vector3(-1.5, 1.2, -2.0)
+]);
+const scarfGeo = new THREE.TubeGeometry(scarfCurve, 8, 0.06, 4, false);
+const scarf = new THREE.Mesh(scarfGeo, new THREE.MeshStandardMaterial({ color: 0xaa4444, roughness: 0.4 }));
+scarf.position.set(0, 1.9, -0.35);
+riderGroup.add(scarf);
+
+// === CINEMATIC FLIGHT PATHS ===
+// 6 beats with smooth curved paths
+const routes = [
+  {
+    name: 'Castle Arrival',
+    points: [
+      [0, 45, 60], [10, 35, 30], [20, 28, 10], [0, 22, -15], [-15, 25, -22], [0, 30, -10]
+    ],
+    duration: 14,
+    speedMult: 1.0
+  },
+  {
+    name: 'Castle Close Pass',
+    points: [
+      [0, 30, -10], [-15, 18, -5], [0, 12, 0], [15, 18, -5], [0, 30, -10]
+    ],
+    duration: 10,
+    speedMult: 0.85
+  },
+  {
+    name: 'Stadium Run',
+    points: [
+      [0, 30, -10], [-50, 22, -15], [-70, 15, -10], [-80, 25, 5], [-70, 35, -10], [-40, 28, -15]
+    ],
+    duration: 12,
+    speedMult: 1.15
+  },
+  {
+    name: 'Lake and Bridge',
+    points: [
+      [-40, 28, -15], [-20, 22, 20], [0, 15, 30], [20, 18, 15], [0, 25, -5]
+    ],
+    duration: 11,
+    speedMult: 1.0
+  },
+  {
+    name: 'Scary Forest',
+    points: [
+      [0, 25, -5], [50, 18, 30], [70, 22, 50], [40, 18, 70], [20, 25, 40], [-10, 28, 10]
+    ],
+    duration: 13,
+    speedMult: 0.9
+  },
+  {
+    name: 'Final Hero Shot',
+    points: [
+      [-10, 28, 10], [-40, 40, -30], [0, 50, -60], [50, 45, -40], [0, 35, 0], [0, 45, 60]
+    ],
+    duration: 15,
+    speedMult: 0.75
+  }
+];
+
+let currentRoute = 0;
+let routeProgress = 0;
+let paused = false;
+let fastFlight = false;
+let cameraMode = 0; // 0=cinematic chase, 1=wide orbit
+
+// Precompute spline points for smooth motion
+function getRoutePosition(routeIdx, t) {
+  const r = routes[routeIdx];
+  const pts = r.points;
+  const count = pts.length;
+  if (t <= 0) return pts[0];
+  if (t >= 1) return pts[count - 1];
+  const total = count - 1;
+  const idx = Math.min(Math.floor(t * total), total - 1);
+  const next = idx + 1;
+  const segT = (t * total) - idx;
+  const p1 = pts[idx];
+  const p2 = pts[next];
+  return [
+    p1[0] + (p2[0] - p1[0]) * segT,
+    p1[1] + (p2[1] - p1[1]) * segT,
+    p1[2] + (p2[2] - p1[2]) * segT
+  ];
+}
+
+// === CONTROLS ===
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  if (e.code === 'ArrowRight') { currentRoute = (currentRoute + 1) % routes.length; routeProgress = 0; }
+  if (e.code === 'ArrowLeft') { currentRoute = (currentRoute - 1 + routes.length) % routes.length; routeProgress = 0; }
+  if (e.key === 'm' || e.key === 'M') { cameraMode = 1 - cameraMode; }
+  if (e.key === 'f' || e.key === 'F') { fastFlight = !fastFlight; }
+});
+
+// Auto-start
+window.addEventListener('load', () => {
+  document.getElementById('start-overlay').style.display = 'none';
+});
+
+// === ANIMATION ===
+let lastTime = performance.now();
+let frameCount = 0; let fpsUpdate = 0; let currentFps = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const time = performance.now();
+  const dt = Math.min((time - lastTime) / 1000, 0.05);
+  lastTime = time;
+
+  if (!paused) {
+    const r = routes[currentRoute];
+    const speed = r.speedMult * (fastFlight ? 1.8 : 1.0);
+    routeProgress += dt * (speed / r.duration);
+    if (routeProgress > 1) routeProgress = 0; // loop route smoothly
+
+    const pos = getRoutePosition(currentRoute, routeProgress);
+    riderGroup.position.set(pos[0], pos[1], pos[2]);
+
+    // Broom tilt: pitch on climbs/dives, bank on turns
+    const prevPos = getRoutePosition(currentRoute, Math.max(0, routeProgress - 0.05));
+    const nextPos = getRoutePosition(currentRoute, Math.min(1, routeProgress + 0.05));
+    const dir = new THREE.Vector3(nextPos[0] - pos[0], nextPos[1] - pos[1], nextPos[2] - pos[2]).normalize();
+    riderGroup.lookAt(pos[0] + dir.x, pos[1] + dir.y, pos[2] + dir.z);
+
+    // Pitch tilt
+    riderGroup.rotation.z = (nextPos[1] - prevPos[1]) * 0.5;
+  }
+
+  // Camera modes
+  if (cameraMode === 0) {
+    // Cinematic chase: lag behind
+    const targetPos = new THREE.Vector3(riderGroup.position.x, riderGroup.position.y + 6, riderGroup.position.z + 12);
+    camera.position.lerp(targetPos, 0.05);
+    camera.lookAt(riderGroup.position.x, riderGroup.position.y + 1, riderGroup.position.z);
+  } else {
+    // Wide orbit: slowly rotate around scene
+    const t = time / 5000;
+    const orbitR = 80;
+    camera.position.set(
+      Math.sin(t) * orbitR,
+      50 + Math.sin(t * 0.8) * 15,
+      Math.cos(t) * orbitR
+    );
+    camera.lookAt(0, 8, -10);
+  }
+
+  // Update shimmer
+  const shimmerArr = shimmer.geometry.attributes.position.array;
+  for (let i = 0; i < shimmerCount * 3; i += 3) {
+    shimmerArr[i + 2] += 0.01 + Math.random() * 0.03;
+    shimmerArr[i] += (Math.random() - 0.5) * 0.02;
+    shimmerArr[i + 1] = 0.2 + Math.sin(time * 0.001 + shimmerArr[i]) * 0.05;
+  }
+  shimmer.geometry.attributes.position.needsUpdate = true;
+
+  // FPS
+  frameCount++;
+  fpsTimer += dt;
+  if (fpsTimer > 0.5) {
+    currentFps = Math.round(frameCount / fpsTimer);
+    document.getElementById('fps').textContent = currentFps;
+    document.getElementById('speed').textContent = Math.round(routes[currentRoute].speedMult * 10);
+    document.getElementById('route-name').textContent = routes[currentRoute].name;
+    document.getElementById('cam-mode').textContent = cameraMode === 0 ? 'Chase' : 'Orbit';
+    frameCount = 0; fpsTimer = 0;
+  }
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+})();
+</script>
+</body>
+</html>

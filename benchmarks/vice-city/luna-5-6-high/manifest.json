@@ -1,0 +1,23 @@
+{
+  "benchmark": "vice-city",
+  "model": {
+    "name": "GPT Luna 5.6 High",
+    "provider": "OpenAI",
+    "version": "5.6-high"
+  },
+  "run": {
+    "id": "2026-07-10-local",
+    "date": "2026-07-10"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  ],
+  "size": {
+    "files": 2,
+    "bytes": 30781
+  },
+  "warnings": [
+    "Building windows and landmarks use procedural geometry instead of texture maps."
+  ]
+}

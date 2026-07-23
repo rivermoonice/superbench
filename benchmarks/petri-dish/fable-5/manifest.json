@@ -1,0 +1,16 @@
+{
+  "benchmark": "05-petri-dish",
+  "model": {
+    "name": "claude-fable-5",
+    "provider": "Cursor",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-09-0005",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 6, "bytes": 15210 },
+  "warnings": ["Canvas 2D rendering only", "Simplified flocking behavior"]
+}

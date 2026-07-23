@@ -1,0 +1,22 @@
+{
+  "benchmark": "jabberwock",
+  "model": {
+    "name": "Composer 2.5",
+    "provider": "Anthropic",
+    "version": "2.5"
+  },
+  "run": {
+    "id": "2026-07-09-0004",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://unpkg.com/three@0.160.0/build/three.min.js"
+  ],
+  "size": { "files": 4, "bytes": 15694 },
+  "warnings": [
+    "Combat is simplified to proximity-based click strikes.",
+    "Poem verses are shown as UI text rather than world textures.",
+    "Tulgey wood is represented as a darker ground area and chase state."
+  ]
+}

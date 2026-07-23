@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hogwarts Broom Flight Simulator</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0a12; }
+canvas { display: block; width: 100%; height: 100%; }
+#hud {
+  position: fixed; top: 20px; right: 20px; text-align: right;
+  font-family: 'Courier New', monospace; color: #c9a227;
+  text-shadow: 0 0 10px rgba(201,162,39,0.5);
+  pointer-events: none; z-index: 100;
+}
+#hud div { margin: 4px 0; font-size: 14px; letter-spacing: 1px; }
+#hud .route { font-size: 18px; font-weight: bold; color: #ffd700; }
+#controls-hint {
+  position: fixed; bottom: 20px; left: 20px;
+  font-family: 'Courier New', monospace; font-size: 12px;
+  color: rgba(255,255,255,0.7); transition: opacity 1s;
+  pointer-events: none; z-index: 100;
+}
+#paused-overlay {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  font-family: 'Courier New', monospace; font-size: 32px;
+  color: #ffd700; text-shadow: 0 0 20px rgba(255,215,0,0.8);
+  display: none; pointer-events: none; z-index: 100;
+}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="route" id="route-name">Castle Arrival</div>
+  <div id="fps">FPS: 60</div>
+  <div id="speed">Speed: 100%</div>
+  <div id="camera-mode">Camera: Cinematic</div>
+</div>
+<div id="controls-hint">Auto-flight · Space pause · ←→ change route · M camera · F speed</div>
+<div id="paused-overlay">PAUSED</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function() {
+'use strict';
+
+// ============================================
+// SCENE SETUP
+// ============================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x1a1a2e, 0.003);
+scene.background = new THREE.Color(0x0a0a18);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.8;
+document.body.appendChild(renderer.domElement);
+
+// ============================================
+// LIGHTING
+// ============================================
+const ambientLight = new THREE.AmbientLight(0x2a2a4a, 0.4);
+scene.add(ambientLight);
+
+const moonLight = new THREE.DirectionalLight(0x6688cc, 0.8);
+moonLight.position.set(-200, 300, -100);
+moonLight.castShadow = true;
+moonLight.shadow.mapSize.width = 2048;
+moonLight.shadow.mapSize.height = 2048;
+moonLight.shadow.camera.near = 10;
+moonLight.shadow.camera.far = 800;
+moonLight.shadow.camera.left = -400;
+moonLight.shadow.camera.right = 400;
+moonLight.shadow.camera.top = 400;
+moonLight.shadow.camera.bottom = -400;
+scene.add(moonLight);
+
+const warmLight = new THREE.PointLight(0xffaa44, 1.5, 100);
+warmLight.position.set(0, 40, 0);
+scene.add(warmLight);
+
+// ============================================
+// MATERIALS
+// ============================================
+const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x4a4a5a, roughness: 0.9, metalness: 0.1 });
+const darkStoneMaterial = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.95, metalness: 0.05 });
+const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x2a3a5a, roughness: 0.7, metalness: 0.2 });
+const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x2a4a2a, roughness: 0.9 });
+const waterMaterial = new THREE.MeshStandardMaterial({ color: 0x1a3a5a, roughness: 0.1, metalness: 0.8, transparent: true, opacity: 0.85 });
+const treeTrunkMaterial = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.95 });
+const treeLeavesMaterial = new THREE.MeshStandardMaterial({ color: 0x1a3a1a, roughness: 0.8 });
+const stadiumMaterial = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.85 });
+const bannerMaterial = new THREE.MeshStandardMaterial({ color: 0x8b0000, roughness: 0.7, side: THREE.DoubleSide });
+const hoopMaterial = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.3, metalness: 0.8 });
+const bridgeMaterial = new THREE.MeshStandardMaterial({ color: 0x5a5a6a, roughness: 0.9 });
+
+// ============================================
+// TERRAIN
+// ============================================
+function createTerrain() {
+  const terrainGroup = new THREE.Group();
+
+  // Main ground
+  const groundGeo = new THREE.CircleGeometry(600, 64);
+  const ground = new THREE.Mesh(groundGeo, grassMaterial);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -2;
+  ground.receiveShadow = true;
+  terrainGroup.add(ground);
+
+  // Hills
+  for (let i = 0; i < 12; i++) {
+    const hillGeo = new THREE.SphereGeometry(20 + Math.random() * 40, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const hill = new THREE.Mesh(hillGeo, grassMaterial);
+    const angle = (i / 12) * Math.PI * 2;
+    const dist = 200 + Math.random() * 200;
+    hill.position.set(Math.cos(angle) * dist, -2, Math.sin(angle) * dist);
+    hill.scale.y = 0.3 + Math.random() * 0.3;
+    hill.receiveShadow = true;
+    terrainGroup.add(hill);
+  }
+
+  scene.add(terrainGroup);
+  return terrainGroup;
+}
+
+// ============================================
+// CASTLE
+// ============================================
+function createCastle() {
+  const castle = new THREE.Group();
+
+  // Main keep
+  const keepGeo = new THREE.BoxGeometry(40, 60, 40);
+  const keep = new THREE.Mesh(keepGeo, stoneMaterial);
+  keep.position.y = 30;
+  keep.castShadow = true;
+  keep.receiveShadow = true;
+  castle.add(keep);
+
+  // Keep roof
+  const keepRoofGeo = new THREE.ConeGeometry(32, 25, 8);
+  const keepRoof = new THREE.Mesh(keepRoofGeo, roofMaterial);
+  keepRoof.position.y = 72;
+  keepRoof.castShadow = true;
+  castle.add(keepRoof);
+
+  // Front tower (tallest)
+  const frontTowerGeo = new THREE.CylinderGeometry(10, 12, 80, 12);
+  const frontTower = new THREE.Mesh(frontTowerGeo, stoneMaterial);
+  frontTower.position.set(0, 40, 35);
+  frontTower.castShadow = true;
+  castle.add(frontTower);
+
+  // Front tower roof
+  const frontRoofGeo = new THREE.ConeGeometry(14, 30, 12);
+  const frontRoof = new THREE.Mesh(frontRoofGeo, roofMaterial);
+  frontRoof.position.set(0, 95, 35);
+  frontRoof.castShadow = true;
+  castle.add(frontRoof);
+
+  // Side towers
+  for (let side = -1; side <= 1; side += 2) {
+    for (let z = -1; z <= 1; z += 2) {
+      if (side === 1 && z === -1) continue; // Skip one corner
+      const towerGeo = new THREE.CylinderGeometry(8, 10, 50 + Math.random() * 20, 10);
+      const tower = new THREE.Mesh(towerGeo, stoneMaterial);
+      tower.position.set(side * 45, 25 + Math.random() * 10, z * 30);
+      tower.castShadow = true;
+      castle.add(tower);
+
+      const towerRoofGeo = new THREE.ConeGeometry(12, 20, 8);
+      const towerRoof = new THREE.Mesh(towerRoofGeo, roofMaterial);
+      towerRoof.position.set(side * 45, 50 + Math.random() * 20, z * 30);
+      towerRoof.castShadow = true;
+      castle.add(towerRoof);
+    }
+  }
+
+  // Back towers
+  for (let i = 0; i < 3; i++) {
+    const towerGeo = new THREE.CylinderGeometry(7, 9, 45 + Math.random() * 15, 10);
+    const tower = new THREE.Mesh(towerGeo, darkStoneMaterial);
+    tower.position.set(-30 + i * 30, 22 + Math.random() * 8, -35);
+    tower.castShadow = true;
+    castle.add(tower);
+
+    const towerRoofGeo = new THREE.ConeGeometry(10, 18, 8);
+    const towerRoof = new THREE.Mesh(towerRoofGeo, roofMaterial);
+    towerRoof.position.set(-30 + i * 30, 45 + Math.random() * 15, -35);
+    towerRoof.castShadow = true;
+    castle.add(towerRoof);
+  }
+
+  // Connecting walls
+  const wallGeo = new THREE.BoxGeometry(120, 25, 8);
+  const frontWall = new THREE.Mesh(wallGeo, stoneMaterial);
+  frontWall.position.set(0, 12.5, 50);
+  frontWall.castShadow = true;
+  castle.add(frontWall);
+
+  const sideWallGeo = new THREE.BoxGeometry(8, 30, 100);
+  const leftWall = new THREE.Mesh(sideWallGeo, stoneMaterial);
+  leftWall.position.set(-50, 15, 0);
+  leftWall.castShadow = true;
+  castle.add(leftWall);
+
+  // Courtyard base
+  const courtyardGeo = new THREE.BoxGeometry(60, 3, 50);
+  const courtyard = new THREE.Mesh(courtyardGeo, stoneMaterial);
+  courtyard.position.set(0, 1.5, 0);
+  courtyard.receiveShadow = true;
+  castle.add(courtyard);
+
+  // Windows (glowing points)
+  const windowMat = new THREE.MeshBasicMaterial({ color: 0xffcc66 });
+  for (let i = 0; i < 40; i++) {
+    const windowGeo = new THREE.PlaneGeometry(3, 5);
+    const windowMesh = new THREE.Mesh(windowGeo, windowMat);
+    const side = Math.floor(Math.random() * 4);
+    const x = (Math.random() - 0.5) * 35;
+    const y = 20 + Math.random() * 40;
+    const z = (Math.random() - 0.5) * 35;
+
+    if (side === 0) { windowMesh.position.set(x, y, 21); }
+    else if (side === 1) { windowMesh.position.set(x, y, -21); windowMesh.rotation.y = Math.PI; }
+    else if (side === 2) { windowMesh.position.set(21, y, z); windowMesh.rotation.y = Math.PI / 2; }
+    else { windowMesh.position.set(-21, y, z); windowMesh.rotation.y = -Math.PI / 2; }
+
+    castle.add(windowMesh);
+
+    // Add point light for some windows
+    if (Math.random() > 0.7) {
+      const winLight = new THREE.PointLight(0xffaa44, 0.3, 15);
+      winLight.position.copy(windowMesh.position);
+      winLight.position.z += side < 2 ? 2 : 0;
+      winLight.position.x += side === 2 ? 2 : side === 3 ? -2 : 0;
+      castle.add(winLight);
+    }
+  }
+
+  // Archway
+  const archGeo = new THREE.TorusGeometry(8, 2, 8, 12, Math.PI);
+  const arch = new THREE.Mesh(archGeo, stoneMaterial);
+  arch.position.set(0, 15, 54);
+  arch.rotation.x = Math.PI;
+  arch.castShadow = true;
+  castle.add(arch);
+
+  // Small turrets
+  for (let i = 0; i < 6; i++) {
+    const turretGeo = new THREE.CylinderGeometry(4, 5, 20, 8);
+    const turret = new THREE.Mesh(turretGeo, stoneMaterial);
+    const angle = (i / 6) * Math.PI * 2;
+    turret.position.set(Math.cos(angle) * 55, 10, Math.sin(angle) * 45);
+    turret.castShadow = true;
+    castle.add(turret);
+
+    const turretRoofGeo = new THREE.ConeGeometry(6, 10, 8);
+    const turretRoof = new THREE.Mesh(turretRoofGeo, roofMaterial);
+    turretRoof.position.copy(turret.position);
+    turretRoof.position.y += 15;
+    turretRoof.castShadow = true;
+    castle.add(turretRoof);
+  }
+
+  scene.add(castle);
+  return castle;
+}
+
+// ============================================
+// STADIUM
+// ============================================
+function createStadium() {
+  const stadium = new THREE.Group();
+
+  // Stadium base (oval)
+  const outerRadius = 80;
+  const innerRadius = 60;
+
+  // Create stadium shape using extrusion
+  const stadiumShape = new THREE.Shape();
+  stadiumShape.ellipse(0, 0, outerRadius, outerRadius * 0.6);
+  const holePath = new THREE.Path();
+  holePath.ellipse(0, 0, innerRadius, innerRadius * 0.5);
+  stadiumShape.holes.push(holePath);
+
+  const stadiumGeo = new THREE.ExtrudeGeometry(stadiumShape, { depth: 8, bevelEnabled: false });
+  const stadiumBase = new THREE.Mesh(stadiumGeo, stadiumMaterial);
+  stadiumBase.rotation.x = -Math.PI / 2;
+  stadiumBase.position.set(250, -2, -50);
+  stadiumBase.castShadow = true;
+  stadiumBase.receiveShadow = true;
+  stadium.add(stadiumBase);
+
+  // Spectator stands
+  for (let i = 0; i < 60; i++) {
+    const standGeo = new THREE.BoxGeometry(8, 15 + Math.random() * 10, 5);
+    const stand = new THREE.Mesh(standGeo, stadiumMaterial);
+    const angle = (i / 60) * Math.PI * 2;
+    const r = 70;
+    stand.position.set(
+      Math.cos(angle) * r + 250,
+      4 + Math.random() * 5,
+      Math.sin(angle) * r * 0.6 - 50
+    );
+    stand.rotation.y = -angle;
+    stand.castShadow = true;
+    stadium.add(stand);
+  }
+
+  // Corner towers
+  for (let i = 0; i < 4; i++) {
+    const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const towerGeo = new THREE.CylinderGeometry(8, 10, 50, 10);
+    const tower = new THREE.Mesh(towerGeo, stadiumMaterial);
+    tower.position.set(
+      Math.cos(angle) * 75 + 250,
+      25,
+      Math.sin(angle) * 75 * 0.6 - 50
+    );
+    tower.castShadow = true;
+    stadium.add(tower);
+
+    const towerRoofGeo = new THREE.ConeGeometry(12, 25, 8);
+    const towerRoof = new THREE.Mesh(towerRoofGeo, roofMaterial);
+    towerRoof.position.copy(tower.position);
+    towerRoof.position.y += 37;
+    towerRoof.castShadow = true;
+    stadium.add(towerRoof);
+  }
+
+  // Banners
+  const bannerColors = [0x8b0000, 0x006400, 0x00008b, 0x4b0082, 0xffd700];
+  for (let i = 0; i < 30; i++) {
+    const bannerGeo = new THREE.PlaneGeometry(6, 12);
+    const bannerMat = new THREE.MeshStandardMaterial({
+      color: bannerColors[i % bannerColors.length],
+      side: THREE.DoubleSide,
+      roughness: 0.7
+    });
+    const banner = new THREE.Mesh(bannerGeo, bannerMat);
+    const angle = (i / 30) * Math.PI * 2;
+    const r = 72;
+    banner.position.set(
+      Math.cos(angle) * r + 250,
+      25 + Math.random() * 5,
+      Math.sin(angle) * r * 0.6 - 50
+    );
+    banner.rotation.y = -angle + Math.PI / 2;
+    banner.castShadow = true;
+    stadium.add(banner);
+  }
+
+  // Quidditch hoops
+  for (let i = 0; i < 3; i++) {
+    const hoopGeo = new THREE.TorusGeometry(8, 0.5, 8, 24);
+    const hoop = new THREE.Mesh(hoopGeo, hoopMaterial);
+    const angle = (i / 3) * Math.PI * 2;
+    hoop.position.set(
+      Math.cos(angle) * 30 + 250,
+      15 + Math.random() * 5,
+      Math.sin(angle) * 30 * 0.6 - 50
+    );
+    hoop.rotation.y = angle;
+    hoop.castShadow = true;
+    stadium.add(hoop);
+
+    // Hoop pole
+    const poleGeo = new THREE.CylinderGeometry(0.3, 0.3, 20, 8);
+    const pole = new THREE.Mesh(poleGeo, hoopMaterial);
+    pole.position.copy(hoop.position);
+    pole.position.y += 5;
+    pole.castShadow = true;
+    stadium.add(pole);
+  }
+
+  // Central golden hoop (larger)
+  const centralHoopGeo = new THREE.TorusGeometry(12, 0.8, 8, 32);
+  const centralHoop = new THREE.Mesh(centralHoopGeo, hoopMaterial);
+  centralHoop.position.set(250, 40, -50);
+  centralHoop.rotation.x = Math.PI / 8;
+  centralHoop.castShadow = true;
+  stadium.add(centralHoop);
+
+  scene.add(stadium);
+  return stadium;
+}
+
+// ============================================
+// LAKE
+// ============================================
+function createLake() {
+  const lakeGroup = new THREE.Group();
+
+  // Water surface
+  const waterGeo = new THREE.CircleGeometry(80, 48);
+  const water = new THREE.Mesh(waterGeo, waterMaterial);
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(-180, -1, 100);
+  water.receiveShadow = true;
+  lakeGroup.add(water);
+
+  // Shallow edge
+  const edgeGeo = new THREE.RingGeometry(78, 95, 48);
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: 0.95 });
+  const edge = new THREE.Mesh(edgeGeo, edgeMat);
+  edge.rotation.x = -Math.PI / 2;
+  edge.position.set(-180, -2, 100);
+  edge.receiveShadow = true;
+  lakeGroup.add(edge);
+
+  // Add some water sparkle particles
+  const sparkleGeo = new THREE.BufferGeometry();
+  const sparklePositions = [];
+  for (let i = 0; i < 100; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const r = Math.random() * 70;
+    sparklePositions.push(
+      Math.cos(angle) * r - 180,
+      -0.5 + Math.random() * 0.5,
+      Math.sin(angle) * r + 100
+    );
+  }
+  sparkleGeo.setAttribute('position', new THREE.Float32BufferAttribute(sparklePositions, 3));
+  const sparkleMat = new THREE.PointsMaterial({ color: 0xaaddff, size: 0.5, transparent: true, opacity: 0.6 });
+  const sparkles = new THREE.Points(sparkleGeo, sparkleMat);
+  lakeGroup.add(sparkles);
+
+  scene.add(lakeGroup);
+  return lakeGroup;
+}
+
+// ============================================
+// BRIDGE
+// ============================================
+function createBridge() {
+  const bridgeGroup = new THREE.Group();
+
+  // Main arch bridge
+  const bridgeLength = 60;
+  const bridgeWidth = 12;
+  const archHeight = 15;
+
+  // Arch base
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7;
+    const x = t * bridgeLength - bridgeLength / 2;
+    const y = Math.sin(t * Math.PI) * archHeight + 5;
+    const pillarGeo = new THREE.BoxGeometry(4, y, bridgeWidth);
+    const pillar = new THREE.Mesh(pillarGeo, bridgeMaterial);
+    pillar.position.set(x, y / 2, 150);
+    pillar.castShadow = true;
+    bridgeGroup.add(pillar);
+  }
+
+  // Bridge deck
+  const deckGeo = new THREE.BoxGeometry(bridgeLength, 2, bridgeWidth);
+  const deck = new THREE.Mesh(deckGeo, bridgeMaterial);
+  deck.position.set(0, archHeight + 6, 150);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  bridgeGroup.add(deck);
+
+  // Arch ribs
+  for (let side = -1; side <= 1; side += 2) {
+    for (let i = 0; i < 6; i++) {
+      const t = i / 5;
+      const x = t * (bridgeLength - 10) - (bridgeLength - 10) / 2;
+      const y = Math.sin(t * Math.PI) * archHeight;
+      const ribGeo = new THREE.BoxGeometry(1, y, 1);
+      const rib = new THREE.Mesh(ribGeo, bridgeMaterial);
+      rib.position.set(x, y / 2, 150 + side * (bridgeWidth / 2 + 1));
+      bridgeGroup.add(rib);
+    }
+  }
+
+  // Railings
+  for (let side = -1; side <= 1; side += 2) {
+    for (let i = 0; i < 20; i++) {
+      const x = i * 3 - bridgeLength / 2;
+      const postGeo = new THREE.CylinderGeometry(0.3, 0.3, 3, 6);
+      const post = new THREE.Mesh(postGeo, bridgeMaterial);
+      post.position.set(x, archHeight + 8.5, 150 + side * (bridgeWidth / 2 - 1));
+      bridgeGroup.add(post);
+    }
+  }
+
+  scene.add(bridgeGroup);
+  return bridgeGroup;
+}
+
+// ============================================
+// FOREST
+// ============================================
+function createForest() {
+  const forestGroup = new THREE.Group();
+
+  // Tree parameters
+  const treeCount = 250;
+  const forestRadius = 150;
+  const forestCenter = new THREE.Vector3(100, 0, 200);
+
+  for (let i = 0; i < treeCount; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.random() * forestRadius;
+    const x = forestCenter.x + Math.cos(angle) * dist;
+    const z = forestCenter.z + Math.sin(angle) * dist;
+
+    // Skip if too close to castle
+    if (Math.sqrt(x * x + z * z) < 150) continue;
+
+    const tree = createTree();
+    tree.position.set(x, 0, z);
+    tree.rotation.y = Math.random() * Math.PI * 2;
+    tree.scale.setScalar(0.8 + Math.random() * 0.8);
+    forestGroup.add(tree);
+  }
+
+  // Add some fog particles in forest
+  const fogGeo = new THREE.BufferGeometry();
+  const fogPositions = [];
+  for (let i = 0; i < 500; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.random() * forestRadius * 0.9;
+    fogPositions.push(
+      forestCenter.x + Math.cos(angle) * dist,
+      5 + Math.random() * 20,
+      forestCenter.z + Math.sin(angle) * dist
+    );
+  }
+  fogGeo.setAttribute('position', new THREE.Float32BufferAttribute(fogPositions, 3));
+  const fogMat = new THREE.PointsMaterial({
+    color: 0x445566,
+    size: 3,
+    transparent: true,
+    opacity: 0.3,
+    blending: THREE.AdditiveBlending
+  });
+  const fogParticles = new THREE.Points(fogGeo, fogMat);
+  forestGroup.add(fogParticles);
+
+  // Glowing eyes
+  const eyeGeo = new THREE.BufferGeometry();
+  const eyePositions = [];
+  for (let i = 0; i < 20; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 30 + Math.random() * 100;
+    const height = 3 + Math.random() * 8;
+    eyePositions.push(
+      forestCenter.x + Math.cos(angle) * dist,
+      height,
+      forestCenter.z + Math.sin(angle) * dist
+    );
+    eyePositions.push(
+      forestCenter.x + Math.cos(angle) * dist + 0.5,
+      height,
+      forestCenter.z + Math.sin(angle) * dist
+    );
+  }
+  eyeGeo.setAttribute('position', new THREE.Float32BufferAttribute(eyePositions, 3));
+  const eyeMat = new THREE.PointsMaterial({
+    color: 0xff4400,
+    size: 0.5,
+    transparent: true,
+    opacity: 0.8,
+    blending: THREE.AdditiveBlending
+  });
+  const eyes = new THREE.Points(eyeGeo, eyeMat);
+  forestGroup.add(eyes);
+
+  scene.add(forestGroup);
+  return forestGroup;
+}
+
+function createTree() {
+  const tree = new THREE.Group();
+
+  // Trunk
+  const trunkHeight = 15 + Math.random() * 15;
+  const trunkGeo = new THREE.CylinderGeometry(1, 2, trunkHeight, 8);
+  const trunk = new THREE.Mesh(trunkGeo, treeTrunkMaterial);
+  trunk.position.y = trunkHeight / 2;
+  trunk.castShadow = true;
+  tree.add(trunk);
+
+  // Twisted branches
+  for (let i = 0; i < 5; i++) {
+    const branchGeo = new THREE.CylinderGeometry(0.2, 0.5, 8 + Math.random() * 6, 6);
+    const branch = new THREE.Mesh(branchGeo, treeTrunkMaterial);
+    branch.position.y = trunkHeight * 0.6 + i * 2;
+    branch.position.x = Math.random() * 2 - 1;
+    branch.rotation.z = Math.PI / 4 + Math.random() * 0.5;
+    branch.rotation.y = Math.random() * Math.PI;
+    branch.castShadow = true;
+    tree.add(branch);
+  }
+
+  // Dense foliage (layered cones for twisted look)
+  for (let i = 0; i < 4; i++) {
+    const leavesGeo = new THREE.ConeGeometry(6 - i, 12, 8);
+    const leaves = new THREE.Mesh(leavesGeo, treeLeavesMaterial);
+    leaves.position.y = trunkHeight + i * 5;
+    leaves.rotation.y = Math.random() * Math.PI;
+    leaves.rotation.x = (Math.random() - 0.5) * 0.3;
+    leaves.castShadow = true;
+    tree.add(leaves);
+  }
+
+  return tree;
+}
+
+// ============================================
+// BROOM RIDER
+// ============================================
+function createBroomRider() {
+  const rider = new THREE.Group();
+
+  // Broom
+  const broomHandleGeo = new THREE.CylinderGeometry(0.15, 0.2, 20, 8);
+  const broomMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.8 });
+  const broomHandle = new THREE.Mesh(broomHandleGeo, broomMat);
+  broomHandle.rotation.z = Math.PI / 2;
+  broomHandle.position.x = 5;
+  broomHandle.castShadow = true;
+  rider.add(broomHandle);
+
+  // Broom bristles
+  const bristleGeo = new THREE.ConeGeometry(1.5, 8, 12);
+  const bristleMat = new THREE.MeshStandardMaterial({ color: 0xdaa520, roughness: 0.7 });
+  const bristles = new THREE.Mesh(bristleGeo, bristleMat);
+  bristles.rotation.z = -Math.PI / 2;
+  bristles.position.x = 15;
+  bristles.castShadow = true;
+  rider.add(bristles);
+
+  // Wizard body
+  const bodyGeo = new THREE.CylinderGeometry(1.2, 0.8, 5, 12);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1a1a5a, roughness: 0.7 }); // Blue robe
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.position.y = 2.5;
+  body.castShadow = true;
+  rider.add(body);
+
+  // Head
+  const headGeo = new THREE.SphereGeometry(0.8, 12, 12);
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.6 });
+  const head = new THREE.Mesh(headGeo, headMat);
+  head.position.y = 6;
+  head.castShadow = true;
+  rider.add(head);
+
+  // Wizard hat
+  const hatGeo = new THREE.ConeGeometry(1, 2.5, 12);
+  const hatMat = new THREE.MeshStandardMaterial({ color: 0x1a1a5a, roughness: 0.7 });
+  const hat = new THREE.Mesh(hatGeo, hatMat);
+  hat.position.y = 8;
+  hat.castShadow = true;
+  rider.add(hat);
+
+  // Hat brim
+  const brimGeo = new THREE.CylinderGeometry(1.5, 1.5, 0.2, 12);
+  const brim = new THREE.Mesh(brimGeo, hatMat);
+  brim.position.y = 6.8;
+  rider.add(brim);
+
+  // Scarf (flowing)
+  const scarfGeo = new THREE.BoxGeometry(0.3, 8, 0.3);
+  const scarfMat = new THREE.MeshStandardMaterial({ color: 0xcc0000, roughness: 0.6 });
+  const scarf = new THREE.Mesh(scarfGeo, scarfMat);
+  scarf.position.set(0.5, 5, 0.5);
+  scarf.rotation.x = 0.3;
+  scarf.castShadow = true;
+  rider.add(scarf);
+
+  // Arms holding broom
+  const armGeo = new THREE.CylinderGeometry(0.25, 0.25, 3, 8);
+  const armMat = new THREE.MeshStandardMaterial({ color: 0x1a1a5a, roughness: 0.7 });
+
+  const leftArm = new THREE.Mesh(armGeo, armMat);
+  leftArm.position.set(-1.5, 3, 0);
+  leftArm.rotation.z = Math.PI / 3;
+  leftArm.castShadow = true;
+  rider.add(leftArm);
+
+  const rightArm = new THREE.Mesh(armGeo, armMat);
+  rightArm.position.set(1.5, 3, 0);
+  rightArm.rotation.z = -Math.PI / 3;
+  rightArm.castShadow = true;
+  rider.add(rightArm);
+
+  // Legs
+  const legGeo = new THREE.CylinderGeometry(0.3, 0.3, 4, 8);
+  const leftLeg = new THREE.Mesh(legGeo, bodyMat);
+  leftLeg.position.set(-0.6, -1, 0);
+  leftLeg.rotation.z = 0.2;
+  leftLeg.castShadow = true;
+  rider.add(leftLeg);
+
+  const rightLeg = new THREE.Mesh(legGeo, bodyMat);
+  rightLeg.position.set(0.6, -1, 0);
+  rightLeg.rotation.z = -0.2;
+  rightLeg.castShadow = true;
+  rider.add(rightLeg);
+
+  // Face features (simple)
+  const eyeGeo = new THREE.SphereGeometry(0.1, 8, 8);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
+  const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+  leftEye.position.set(-0.25, 6.2, 0.7);
+  rider.add(leftEye);
+  const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+  rightEye.position.set(0.25, 6.2, 0.7);
+  rider.add(rightEye);
+
+  scene.add(rider);
+  return rider;
+}
+
+// ============================================
+// FLIGHT PATHS
+// ============================================
+function createFlightPaths() {
+  const paths = [];
+
+  // Path 1: Castle Arrival
+  const path1 = [
+    new THREE.Vector3(0, 250, 300),
+    new THREE.Vector3(-50, 180, 200),
+    new THREE.Vector3(-100, 120, 100),
+    new THREE.Vector3(-80, 80, 0),
+    new THREE.Vector3(0, 100, -50),
+    new THREE.Vector3(80, 80, 0),
+    new THREE.Vector3(100, 120, 100),
+    new THREE.Vector3(50, 150, 150),
+    new THREE.Vector3(0, 200, 200),
+    new THREE.Vector3(0, 250, 300),
+  ];
+  paths.push({ name: 'Castle Arrival', points: path1, speed: 1.0 });
+
+  // Path 2: Castle Close Pass
+  const path2 = [
+    new THREE.Vector3(0, 30, 100),
+    new THREE.Vector3(-30, 25, 60),
+    new THREE.Vector3(-50, 30, 0),
+    new THREE.Vector3(-40, 25, -40),
+    new THREE.Vector3(0, 35, -60),
+    new THREE.Vector3(40, 25, -40),
+    new THREE.Vector3(50, 30, 0),
+    new THREE.Vector3(30, 25, 60),
+    new THREE.Vector3(0, 30, 100),
+  ];
+  paths.push({ name: 'Castle Close Pass', points: path2, speed: 1.2 });
+
+  // Path 3: Stadium Run
+  const path3 = [
+    new THREE.Vector3(0, 50, 50),
+    new THREE.Vector3(100, 40, -20),
+    new THREE.Vector3(200, 30, -50),
+    new THREE.Vector3(250, 35, -50),
+    new THREE.Vector3(300, 50, -50),
+    new THREE.Vector3(280, 80, -40),
+    new THREE.Vector3(250, 100, -30),
+    new THREE.Vector3(200, 80, 0),
+    new THREE.Vector3(150, 60, 30),
+    new THREE.Vector3(100, 55, 40),
+    new THREE.Vector3(0, 50, 50),
+  ];
+  paths.push({ name: 'Stadium Run', points: path3, speed: 1.4 });
+
+  // Path 4: Lake and Bridge
+  const path4 = [
+    new THREE.Vector3(-50, 40, 50),
+    new THREE.Vector3(-100, 25, 80),
+    new THREE.Vector3(-150, 20, 100),
+    new THREE.Vector3(-180, 18, 100),
+    new THREE.Vector3(-180, 22, 140),
+    new THREE.Vector3(-160, 20, 160),
+    new THREE.Vector3(-120, 25, 170),
+    new THREE.Vector3(-80, 35, 150),
+    new THREE.Vector3(-50, 40, 120),
+    new THREE.Vector3(-50, 40, 50),
+  ];
+  paths.push({ name: 'Lake and Bridge', points: path4, speed: 1.0 });
+
+  // Path 5: Scary Forest
+  const path5 = [
+    new THREE.Vector3(0, 30, 0),
+    new THREE.Vector3(30, 25, 50),
+    new THREE.Vector3(60, 22, 100),
+    new THREE.Vector3(80, 20, 150),
+    new THREE.Vector3(100, 18, 180),
+    new THREE.Vector3(130, 22, 200),
+    new THREE.Vector3(160, 25, 180),
+    new THREE.Vector3(150, 28, 150),
+    new THREE.Vector3(120, 25, 120),
+    new THREE.Vector3(80, 28, 80),
+    new THREE.Vector3(50, 30, 40),
+    new THREE.Vector3(0, 30, 0),
+  ];
+  paths.push({ name: 'Scary Forest', points: path5, speed: 0.8 });
+
+  // Path 6: Final Hero Shot
+  const path6 = [];
+  const heroRadius = 300;
+  const heroCenter = new THREE.Vector3(50, 150, 50);
+  for (let i = 0; i <= 36; i++) {
+    const angle = (i / 36) * Math.PI * 2;
+    const x = heroCenter.x + Math.cos(angle) * heroRadius;
+    const z = heroCenter.z + Math.sin(angle) * heroRadius;
+    const y = 100 + Math.sin(angle * 2) * 30;
+    path6.push(new THREE.Vector3(x, y, z));
+  }
+  paths.push({ name: 'Final Hero Shot', points: path6, speed: 0.6 });
+
+  return paths;
+}
+
+// ============================================
+// FLIGHT CONTROLLER
+// ============================================
+class FlightController {
+  constructor(broom, paths) {
+    this.broom = broom;
+    this.paths = paths;
+    this.currentPathIndex = 0;
+    this.progress = 0;
+    this.speed = 0.0008;
+    this.paused = false;
+    this.fastMode = false;
+    this.cameraMode = 'cinematic';
+
+    this.cameraTarget = new THREE.Vector3();
+    this.cameraPosition = new THREE.Vector3(0, 200, 300);
+    this.cameraOffset = new THREE.Vector3(0, 15, -30);
+
+    this.currentPath = this.paths[0];
+    this.curve = new THREE.CatmullRomCurve3(this.currentPath.points, true);
+  }
+
+  switchPath(direction) {
+    this.currentPathIndex = (this.currentPathIndex + direction + this.paths.length) % this.paths.length;
+    this.currentPath = this.paths[this.currentPathIndex];
+    this.curve = new THREE.CatmullRomCurve3(this.currentPath.points, true);
+    this.progress = 0;
+  }
+
+  update(delta) {
+    if (this.paused) return;
+
+    const speedMult = this.fastMode ? 2.5 : 1.0;
+    const pathSpeedMult = this.currentPath.speed || 1.0;
+    this.progress += this.speed * delta * speedMult * pathSpeedMult;
+
+    if (this.progress >= 1) {
+      this.progress = 0;
+    }
+
+    // Get position and direction
+    const pos = this.curve.getPoint(this.progress);
+    const tangent = this.curve.getTangent(this.progress);
+
+    // Position broom
+    this.broom.position.copy(pos);
+
+    // Calculate broom orientation
+    const lookAhead = this.curve.getPoint((this.progress + 0.01) % 1);
+    const lookDir = lookAhead.clone().sub(pos).normalize();
+
+    // Roll into turns
+    const nextTangent = this.curve.getTangent((this.progress + 0.02) % 1);
+    const turnRate = tangent.clone().cross(nextTangent).y;
+
+    this.broom.rotation.y = Math.atan2(lookDir.x, lookDir.z);
+    this.broom.rotation.x = -Math.asin(lookDir.y) * 0.5;
+    this.broom.rotation.z = -turnRate * 5;
+
+    // Update camera
+    this.updateCamera(pos, tangent, turnRate);
+  }
+
+  updateCamera(broomPos, tangent, turnRate) {
+    if (this.cameraMode === 'cinematic') {
+      // Cinematic chase camera with lag
+      const idealOffset = this.cameraOffset.clone();
+      idealOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-tangent.x, -tangent.z));
+
+      const idealPosition = broomPos.clone().add(idealOffset);
+      this.cameraPosition.lerp(idealPosition, 0.02);
+
+      // Look ahead of broom
+      const lookTarget = broomPos.clone().add(tangent.clone().multiplyScalar(20));
+      this.cameraTarget.lerp(lookTarget, 0.05);
+
+      camera.position.copy(this.cameraPosition);
+      camera.lookAt(this.cameraTarget);
+
+      // Add subtle banking based on turn rate
+      camera.rotation.z = turnRate * 0.3;
+    } else {
+      // Follow camera (closer, tighter)
+      const offset = new THREE.Vector3(0, 8, -15);
+      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-tangent.x, -tangent.z));
+
+      const idealPosition = broomPos.clone().add(offset);
+      camera.position.lerp(idealPosition, 0.1);
+
+      const lookTarget = broomPos.clone().add(tangent.clone().multiplyScalar(10));
+      camera.lookAt(lookTarget);
+    }
+  }
+
+  togglePause() {
+    this.paused = !this.paused;
+    return this.paused;
+  }
+
+  toggleFastMode() {
+    this.fastMode = !this.fastMode;
+    return this.fastMode;
+  }
+
+  toggleCameraMode() {
+    this.cameraMode = this.cameraMode === 'cinematic' ? 'follow' : 'cinematic';
+    return this.cameraMode;
+  }
+
+  getRouteName() {
+    return this.currentPath.name;
+  }
+
+  getSpeedPercent() {
+    const base = this.fastMode ? 250 : 100;
+    return base;
+  }
+
+  getCameraModeName() {
+    return this.cameraMode === 'cinematic' ? 'Cinematic' : 'Follow';
+  }
+}
+
+// ============================================
+// SKY
+// ============================================
+function createSky() {
+  // Stars
+  const starsGeo = new THREE.BufferGeometry();
+  const starPositions = [];
+  for (let i = 0; i < 2000; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const r = 800;
+    starPositions.push(
+      r * Math.sin(phi) * Math.cos(theta),
+      r * Math.cos(phi) + 200,
+      r * Math.sin(phi) * Math.sin(theta)
+    );
+  }
+  starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+  const starsMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, transparent: true, opacity: 0.8 });
+  const stars = new THREE.Points(starsGeo, starsMat);
+  scene.add(stars);
+
+  // Moon
+  const moonGeo = new THREE.SphereGeometry(30, 24, 24);
+  const moonMat = new THREE.MeshBasicMaterial({ color: 0xffffee });
+  const moon = new THREE.Mesh(moonGeo, moonMat);
+  moon.position.set(-300, 400, -200);
+  scene.add(moon);
+
+  // Moon glow
+  const glowGeo = new THREE.SphereGeometry(45, 24, 24);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0xffffee,
+    transparent: true,
+    opacity: 0.15,
+    blending: THREE.AdditiveBlending
+  });
+  const glow = new THREE.Mesh(glowGeo, glowMat);
+  glow.position.copy(moon.position);
+  scene.add(glow);
+
+  return { stars, moon };
+}
+
+// ============================================
+// PARTICLES (ambient magic)
+// ============================================
+function createMagicParticles() {
+  const particlesGeo = new THREE.BufferGeometry();
+  const particleCount = 500;
+  const positions = [];
+  const velocities = [];
+
+  for (let i = 0; i < particleCount; i++) {
+    positions.push(
+      (Math.random() - 0.5) * 600,
+      Math.random() * 200,
+      (Math.random() - 0.5) * 600
+    );
+    velocities.push(
+      (Math.random() - 0.5) * 0.1,
+      Math.random() * 0.2 + 0.1,
+      (Math.random() - 0.5) * 0.1
+    );
+  }
+
+  particlesGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  particlesGeo.userData.velocities = velocities;
+
+  const particlesMat = new THREE.PointsMaterial({
+    color: 0x88aaff,
+    size: 0.8,
+    transparent: true,
+    opacity: 0.6,
+    blending: THREE.AdditiveBlending
+  });
+
+  const particles = new THREE.Points(particlesGeo, particlesMat);
+  scene.add(particles);
+
+  return particles;
+}
+
+function updateParticles(particles, delta) {
+  const positions = particles.geometry.attributes.position.array;
+  const velocities = particles.geometry.userData.velocities;
+
+  for (let i = 0; i < positions.length / 3; i++) {
+    positions[i * 3] += velocities[i * 3] * delta;
+    positions[i * 3 + 1] += velocities[i * 3 + 1] * delta;
+    positions[i * 3 + 2] += velocities[i * 3 + 2] * delta;
+
+    // Reset if too high
+    if (positions[i * 3 + 1] > 250) {
+      positions[i * 3 + 1] = 0;
+      positions[i * 3] = (Math.random() - 0.5) * 600;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 600;
+    }
+  }
+
+  particles.geometry.attributes.position.needsUpdate = true;
+}
+
+// ============================================
+// INITIALIZATION
+// ============================================
+const terrain = createTerrain();
+const castle = createCastle();
+const stadium = createStadium();
+const lake = createLake();
+const bridge = createBridge();
+const forest = createForest();
+const broomRider = createBroomRider();
+const flightPaths = createFlightPaths();
+const { stars, moon } = createSky();
+const magicParticles = createMagicParticles();
+
+const flightController = new FlightController(broomRider, flightPaths);
+
+// Camera initial position
+camera.position.set(0, 200, 300);
+camera.lookAt(0, 50, 0);
+
+// ============================================
+// HUD UPDATES
+// ============================================
+const routeNameEl = document.getElementById('route-name');
+const fpsEl = document.getElementById('fps');
+const speedEl = document.getElementById('speed');
+const cameraModeEl = document.getElementById('camera-mode');
+const controlsHint = document.getElementById('controls-hint');
+const pausedOverlay = document.getElementById('paused-overlay');
+
+let fpsHistory = [];
+let lastTime = performance.now();
+let frameCount = 0;
+
+function updateHUD() {
+  // FPS calculation
+  frameCount++;
+  const now = performance.now();
+  const delta = now - lastTime;
+
+  if (delta >= 100) {
+    const fps = Math.round(frameCount * 1000 / delta);
+    fpsHistory.push(fps);
+    if (fpsHistory.length > 10) fpsHistory.shift();
+    const avgFps = Math.round(fpsHistory.reduce((a, b) => a + b) / fpsHistory.length);
+    fpsEl.textContent = `FPS: ${avgFps}`;
+    frameCount = 0;
+    lastTime = now;
+  }
+
+  routeNameEl.textContent = flightController.getRouteName();
+  speedEl.textContent = `Speed: ${flightController.getSpeedPercent()}%`;
+  cameraModeEl.textContent = `Camera: ${flightController.getCameraModeName()}`;
+
+  if (flightController.paused) {
+    pausedOverlay.style.display = 'block';
+  } else {
+    pausedOverlay.style.display = 'none';
+  }
+}
+
+// Fade controls hint after 6 seconds
+setTimeout(() => {
+  controlsHint.style.opacity = '0';
+}, 6000);
+
+// ============================================
+// INPUT HANDLING
+// ============================================
+document.addEventListener('keydown', (e) => {
+  switch (e.code) {
+    case 'Space':
+      e.preventDefault();
+      flightController.togglePause();
+      break;
+    case 'ArrowLeft':
+      flightController.switchPath(-1);
+      break;
+    case 'ArrowRight':
+      flightController.switchPath(1);
+      break;
+    case 'KeyM':
+      flightController.toggleCameraMode();
+      break;
+    case 'KeyF':
+      flightController.toggleFastMode();
+      break;
+  }
+});
+
+// ============================================
+// REDUCED MOTION SUPPORT
+// ============================================
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (prefersReducedMotion) {
+  flightController.speed *= 0.5;
+  scene.fog.density *= 0.5;
+}
+
+// ============================================
+// ANIMATION LOOP
+// ============================================
+let lastFrameTime = performance.now();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const now = performance.now();
+  const delta = Math.min(now - lastFrameTime, 100); // Cap delta to prevent jumps
+  lastFrameTime = now;
+
+  // Update flight
+  flightController.update(delta);
+
+  // Update particles
+  if (!prefersReducedMotion) {
+    updateParticles(magicParticles, delta * 0.05);
+  }
+
+  // Subtle star twinkle
+  stars.rotation.y += 0.00001 * delta;
+
+  // Update HUD
+  updateHUD();
+
+  // Render
+  renderer.render(scene, camera);
+}
+
+// ============================================
+// WINDOW RESIZE
+// ============================================
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ============================================
+// START
+// ============================================
+animate();
+
+console.log('Hogwarts Broom Flight Simulator loaded successfully!');
+console.log('Controls: Space=pause, Arrow keys=change route, M=camera mode, F=fast mode');
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "benchmark": "low-poly-world",
+  "model": {
+    "name": "Cursor Assistant",
+    "provider": "Cursor",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-09-001",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://unpkg.com/three@0.155.0/build/three.min.js"
+  ],
+  "size": { "files": 2, "bytes": 39892 },
+  "warnings": [
+    "Crafted objects use basic geometry primitives",
+    "No audio implemented",
+    "Camera bob disabled when prefers-reduced-motion is active"
+  ]
+}

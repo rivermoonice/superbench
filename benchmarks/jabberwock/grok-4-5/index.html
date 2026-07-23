@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jabberwock — A Game in Verse</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div id="fps">FPS: —</div>
+
+  <div id="verse" role="status" aria-live="polite">
+    <p id="verse-text"></p>
+  </div>
+
+  <div id="hud-bottom">
+    <div id="prompt"></div>
+    <div id="sword-meter" aria-label="Vorpal charge">
+      <div id="sword-fill"></div>
+    </div>
+  </div>
+
+  <div id="title-screen">
+    <h1>Jabberwock</h1>
+    <p class="tag">A game in verse</p>
+    <button type="button" id="btn-begin">Begin the wabe</button>
+    <p class="hint">WASD move · Click or Space to strike · Mouse look</p>
+  </div>
+
+  <div id="end-screen" class="hidden">
+    <h1>Callooh! Callay!</h1>
+    <p id="end-verse"></p>
+    <button type="button" id="btn-again">Galumph again</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

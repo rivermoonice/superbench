@@ -1,0 +1,22 @@
+{
+  "benchmark": "hogwarts-broom-flight-simulator",
+  "model": {
+    "name": "GPT-5.5",
+    "provider": "OpenAI",
+    "version": "5.5"
+  },
+  "run": {
+    "id": "2026-07-09-hogwarts-broom-flight-simulator",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    {
+      "kind": "script",
+      "url": "https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"
+    }
+  ],
+  "warnings": [
+    "Uses Three.js from jsDelivr."
+  ]
+}

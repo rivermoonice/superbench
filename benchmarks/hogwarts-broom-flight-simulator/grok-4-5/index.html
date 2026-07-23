@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Cinematic 3D broom-flight simulator around a Hogwarts-style castle, Quidditch stadium, lake, and forbidden forest."
+    />
+    <title>Hogwarts Broom Flight Simulator</title>
+    <link rel="stylesheet" href="./css/style.css" />
+  </head>
+  <body>
+    <div id="loading" role="status" aria-live="polite">
+      <h1>Hogwarts Broom Flight</h1>
+      <div class="bar" aria-hidden="true"><div class="bar-fill"></div></div>
+    </div>
+
+    <div id="canvas-container" aria-label="3D broom flight scene"></div>
+
+    <div id="hud" aria-live="polite">
+      <div id="hud-top-right">
+        <div class="row">
+          <span class="label">FPS</span>
+          <span class="value" id="hud-fps">—</span>
+        </div>
+        <div class="row">
+          <span class="label">Route</span>
+          <span class="value route-value" id="hud-route">Castle Arrival</span>
+        </div>
+        <div class="row">
+          <span class="label">Speed</span>
+          <span class="value" id="hud-speed">Normal</span>
+        </div>
+        <div class="row">
+          <span class="label">Camera</span>
+          <span class="value" id="hud-camera">Cinematic</span>
+        </div>
+      </div>
+
+      <div id="hud-hint">
+        Auto-flight · Space pause · arrows change route · M camera · F speed
+      </div>
+
+      <div id="hud-paused" aria-hidden="true">Paused</div>
+    </div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "benchmark": "jabberwock",
+  "model": {
+    "name": "Kimi K3",
+    "provider": "Moonshot AI",
+    "version": "3"
+  },
+  "run": {
+    "id": "2026-07-16-kimik3-01",
+    "date": "2026-07-16"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 3,
+    "bytes": 669179
+  },
+  "warnings": [
+    "Software-GL discipline: the scene renders at 0.5x internal resolution upscaled by CSS, uses per-vertex Lambert lighting with geometry-level faceting instead of PBR, and runs an adaptive frame throttle that is a no-op on real GPUs but keeps the page responsive under software rasterizers.",
+    "Sound is synthesized WebAudio (toggle with M) and is entirely optional; the game is fully playable silent.",
+    "The Jubjub bird and the frumious Bandersnatch appear as ambient background cameos (per the poem's framing of them as warnings), not as combatants."
+  ]
+}

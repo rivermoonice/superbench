@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vice City — Neon Coastal City</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
+  background: #03050a;
+  color: #fff;
+  overflow: hidden;
+  height: 100vh;
+  user-select: none;
+}
+
+#city-canvas {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  cursor: grab; z-index: 1;
+}
+#city-canvas:active { cursor: grabbing; }
+
+#stats {
+  position: fixed; top: 18px; left: 18px; z-index: 20;
+  background: rgba(5, 15, 40, 0.65); backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgba(0, 245, 255, 0.15); border-radius: 12px;
+  padding: 16px 22px; font-size: 13px; line-height: 1.9;
+  box-shadow: 0 0 30px rgba(0, 245, 255, 0.06), inset 0 0 20px rgba(0,245,255,0.03);
+}
+#stats .label { color: #66e0ff; font-weight: 700; letter-spacing: 0.08em; font-size: 10px; text-transform: uppercase; }
+#stats .value { color: #00f5ff; font-weight: 700; font-size: 15px; text-shadow: 0 0 8px rgba(0,245,255,0.4); }
+
+#fps {
+  position: fixed; top: 18px; right: 220px; z-index: 20;
+  background: rgba(5,15,40,0.6); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,40,180,0.15); border-radius: 8px;
+  padding: 6px 14px; font-family: 'Orbitron', monospace; color: #ff28b4;
+  font-size: 12px; letter-spacing: 1px;
+  box-shadow: 0 0 16px rgba(255,40,180,0.1);
+}
+
+#sidebar {
+  position: fixed; top: 0; right: 0; width: 200px; height: 100%;
+  background: linear-gradient(180deg, rgba(6, 8, 30, 0.92) 0%, rgba(3, 4, 14, 0.96) 100%);
+  padding: 28px 16px; display: flex; flex-direction: column; gap: 14px;
+  z-index: 20; border-left: 1px solid rgba(0,245,255,0.1);
+  box-shadow: -20px 0 40px rgba(0,245,255,0.04);
+}
+#sidebar h2 {
+  font-family: 'Orbitron', sans-serif; font-size: 22px; color: #00f5ff;
+  margin-bottom: 20px; text-align: center; text-transform: uppercase;
+  letter-spacing: 3px; text-shadow: 0 0 14px rgba(0,245,255,0.5);
+}
+#sidebar h2::after {
+  content: ''; display: block; width: 40px; height: 2px; background: linear-gradient(90deg, transparent, #ff28b4, transparent);
+  margin: 8px auto 0;
+}
+
+#sidebar button {
+  padding: 12px 14px; background: rgba(0,245,255,0.06); border: 1px solid rgba(0,245,255,0.15);
+  border-radius: 8px; color: #e8faff; font-family: 'Rajdhani', sans-serif; font-size: 13px;
+  font-weight: 700; letter-spacing: 0.5px; cursor: pointer; transition: all 0.2s;
+  text-transform: uppercase; box-shadow: 0 0 0 rgba(0,245,255,0);
+}
+#sidebar button:hover {
+  background: rgba(0,245,255,0.12); border-color: rgba(0,245,255,0.35);
+  box-shadow: 0 0 14px rgba(0,245,255,0.15), inset 0 0 12px rgba(0,245,255,0.05);
+  color: #fff; text-shadow: 0 0 6px rgba(0,245,255,0.5);
+}
+#sidebar button:active { transform: scale(0.97); }
+
+#controls-legend {
+  position: fixed; bottom: 16px; right: 220px; z-index: 20;
+  background: rgba(5,15,40,0.65); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+  padding: 10px 16px; font-size: 10px; color: rgba(255,255,255,0.5);
+  letter-spacing: 0.5px; text-transform: uppercase;
+}
+
+#earthquake-badge {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  background: linear-gradient(135deg, #ff1a4a, #ff28b4); color: #fff;
+  padding: 18px 36px; font-family: 'Orbitron', sans-serif; font-size: 26px;
+  font-weight: 900; letter-spacing: 4px; border-radius: 10px; z-index: 100;
+  box-shadow: 0 0 60px rgba(255,28,180,0.45), 0 0 120px rgba(255,26,74,0.3);
+  animation: pulse 0.35s infinite alternate;
+}
+#earthquake-badge.hidden { display: none; }
+
+@keyframes pulse {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to   { opacity: 0.85; transform: translate(-50%, -50%) scale(1.05); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+  #earthquake-badge.hidden { display: none; }
+}
+
+/* Neon glow text utility */
+.neon-text { text-shadow: 0 0 8px rgba(0,245,255,0.35); }
+</style>
+</head>
+<body>
+
+<canvas id="city-canvas"></canvas>
+
+<div id="stats">
+  <div><span class="label">Buildings</span> <span class="value neon-text" id="building-count">0</span></div>
+  <div><span class="label">Population</span> <span class="value neon-text" id="population">0</span></div>
+  <div><span class="label">Render Time</span> <span class="value neon-text" id="render-time">0</span>ms</div>
+</div>
+
+<div id="fps">FPS: --</div>
+
+<div id="sidebar">
+  <h2>Vice City</h2>
+  <button id="btn-regenerate">Regenerate City</button>
+  <button id="btn-daynight">Toggle Day / Night</button>
+  <button id="btn-earthquake">Earthquake Mode</button>
+  <button id="btn-traffic">Toggle Traffic</button>
+</div>
+
+<div id="controls-legend">REGENERATE · DAY/NIGHT · EARTHQUAKE · TRAFFIC · SCROLL TO ZOOM · DRAG TO PAN</div>
+
+<div id="earthquake-badge" class="hidden">EARTHQUAKE</div>
+
+<script>
+(function() {
+  'use strict';
+
+  const canvas = document.getElementById('city-canvas');
+  const ctx = canvas.getContext('2d');
+
+  const buildingCountEl = document.getElementById('building-count');
+  const populationEl = document.getElementById('population');
+  const renderTimeEl = document.getElementById('render-time');
+  const fpsEl = document.getElementById('fps');
+  const earthquakeBadge = document.getElementById('earthquake-badge');
+
+  const btnRegenerate = document.getElementById('btn-regenerate');
+  const btnDayNight = document.getElementById('btn-daynight');
+  const btnEarthquake = document.getElementById('btn-earthquake');
+  const btnTraffic = document.getElementById('btn-traffic');
+
+  let width = window.innerWidth - 200;
+  let height = window.innerHeight;
+  canvas.width = width; canvas.height = height;
+
+  let buildings = [];
+  let vehicles = [];
+  let isNight = false;
+  let hasTraffic = false;
+  let isEarthquake = false;
+  let earthquakeTime = 0;
+
+  let camera = { x: 0, y: 0, zoom: 1 };
+  let isDragging = false;
+  let lastMouse = { x: 0, y: 0 };
+
+  let lastFrameTime = 0;
+  let frameCount = 0;
+  let lastFpsUpdate = 0;
+  let currentFps = 0;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Neon coastal palette
+  const BUILD_COLORS = [
+    '#0a1a33', '#08142e', '#122b4d', '#0f2840', '#091a38', '#152a45',
+    '#1a2e52', '#0d1f3a', '#1b2f4e'
+  ];
+  const NEON_CYAN = '#00f5ff';
+  const NEON_PINK = '#ff28b4';
+  const NEON_AMBER = '#ffb347';
+
+  const GRID_SIZE = 55;
+
+  function resize() {
+    width = window.innerWidth - 200;
+    height = window.innerHeight;
+    canvas.width = width; canvas.height = height;
+    generateCity();
+  }
+
+  function rand(min, max) { return Math.random() * (max - min) + min; }
+  function randint(min, max) { return Math.floor(rand(min, max + 1)); }
+
+  function generateCity() {
+    const startTime = performance.now();
+    buildings = [];
+
+    const gridW = Math.ceil(width / GRID_SIZE) + 3;
+    const gridH = Math.ceil(height / GRID_SIZE) + 3;
+
+    const landmarkX = Math.floor(gridW * 0.55);
+    const landmarkY = Math.floor(gridH * 0.45);
+
+    // Coastal city — buildings cluster near "water" (bottom/right), sparse near coast line
+    for (let gx = 1; gx < gridW - 1; gx++) {
+      for (let gy = 1; gy < gridH - 1; gy++) {
+        // Roads form grid
+        const isRoadX = gx % 5 === 0;
+        const isRoadY = gy % 5 === 0;
+        if (isRoadX || isRoadY) continue;
+
+        // Coastal density: denser inland, sparser near coast (top-left)
+        const coastDist = Math.hypot(gx - 2, gy - 2);
+        if (coastDist < 3 && Math.random() > 0.3) continue; // sparse coast
+
+        const isLandmark = Math.abs(gx - landmarkX) <= 1 && Math.abs(gy - landmarkY) <= 1;
+        const dist = Math.hypot(gx - landmarkX, gy - landmarkY);
+        const maxHeight = isLandmark ? 140 : Math.max(35, 110 - dist * 3);
+
+        const zone = Math.random();
+        const color = zone > 0.8 ? '#1a142e' : BUILD_COLORS[randint(0, BUILD_COLORS.length - 1)];
+
+        buildings.push({
+          x: gx * GRID_SIZE, y: gy * GRID_SIZE,
+          w: GRID_SIZE * 0.75, d: GRID_SIZE * 0.75,
+          h: 25 + Math.random() * maxHeight,
+          color: color,
+          windows: generateWindows(),
+          isLandmark,
+          zoneType: zone > 0.8 ? 'industrial' : (zone > 0.5 ? 'commercial' : 'residential')
+        });
+      }
+    }
+
+    vehicles = [];
+    const endTime = performance.now();
+    buildingCountEl.textContent = buildings.length;
+    populationEl.textContent = Math.floor(buildings.length * 48 + Math.random() * 200);
+    renderTimeEl.textContent = Math.round(endTime - startTime);
+    render();
+  }
+
+  function generateWindows() {
+    const windows = [];
+    const rows = 5 + randint(0, 10);
+    const cols = 2 + randint(0, 3);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (Math.random() > 0.35) {
+          windows.push({ r, c, lit: Math.random() > 0.55 });
+        }
+      }
+    }
+    return windows;
+  }
+
+  function shadeColor(hex, percent) {
+    const num = parseInt(hex.replace('#', ''), 16);
+    const amt = Math.round(2.55 * percent);
+    const R = Math.max(0, Math.min(255, (num >> 16) + amt));
+    const G = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amt));
+    const B = Math.max(0, Math.min(255, (num & 0x00FF) + amt));
+    return '#' + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
+  }
+
+  function drawSky() {
+    if (isNight) {
+      // Deep coastal night with neon horizon glow
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, '#020814');
+      grad.addColorStop(0.45, '#040c1f');
+      grad.addColorStop(0.7, '#061838');
+      grad.addColorStop(1, '#0a2545');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, width, height);
+
+      // Moon glow
+      const mx = width * 0.75, my = height * 0.18;
+      const moonGrad = ctx.createRadialGradient(mx, my, 8, mx, my, 90);
+      moonGrad.addColorStop(0, 'rgba(255, 220, 160, 0.35)');
+      moonGrad.addColorStop(0.5, 'rgba(255, 200, 120, 0.08)');
+      moonGrad.addColorStop(1, 'rgba(255, 200, 120, 0)');
+      ctx.fillStyle = moonGrad;
+      ctx.beginPath(); ctx.arc(mx, my, 90, 0, Math.PI * 2); ctx.fill();
+
+      // Stars
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 120; i++) {
+        const sx = (i * 347) % width;
+        const sy = (i * 193 + 60) % (height * 0.55);
+        const sz = ((i * 13) % 2) * 0.6 + 0.4;
+        const a = 0.3 + 0.7 * Math.sin(i * 1.7 + 200);
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sz, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Horizon neon glow (coastal city glow on water line)
+      const horizonGrad = ctx.createLinearGradient(0, height * 0.65, 0, height);
+      horizonGrad.addColorStop(0, 'rgba(0,245,255,0)');
+      horizonGrad.addColorStop(0.35, 'rgba(0,245,255,0.08)');
+      horizonGrad.addColorStop(0.7, 'rgba(255,40,180,0.12)');
+      horizonGrad.addColorStop(1, 'rgba(255,40,180,0.25)');
+      ctx.fillStyle = horizonGrad;
+      ctx.fillRect(0, height * 0.58, width, height * 0.42);
+    } else {
+      // Warm coastal sunset sky
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, '#0b2238');
+      grad.addColorStop(0.35, '#e89f6e');
+      grad.addColorStop(0.65, '#f4a261');
+      grad.addColorStop(1, '#ffb88a');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, width, height);
+
+      // Sun disc
+      ctx.fillStyle = '#fff8e7';
+      ctx.beginPath();
+      ctx.arc(width * 0.2, height * 0.22, 38, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawStreets() {
+    const streetColor = isNight ? '#070d1a' : '#15314d';
+    ctx.fillStyle = streetColor;
+    ctx.fillRect(0, 0, width, height);
+
+    // Street grid lines with neon accent at night
+    const gridW = Math.ceil(width / GRID_SIZE);
+    const gridH = Math.ceil(height / GRID_SIZE);
+
+    ctx.lineWidth = 2;
+
+    for (let gx = 0; gx <= gridW; gx++) {
+      if (gx % 5 === 0) {
+        const x = gx * GRID_SIZE;
+        ctx.strokeStyle = isNight ? 'rgba(0,245,255,0.18)' : 'rgba(255,255,255,0.06)';
+        ctx.beginPath();
+        ctx.moveTo(x, 0); ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+    }
+    for (let gy = 0; gy <= gridH; gy++) {
+      if (gy % 5 === 0) {
+        const y = gy * GRID_SIZE;
+        ctx.strokeStyle = isNight ? 'rgba(255,40,180,0.12)' : 'rgba(255,255,255,0.06)';
+        ctx.beginPath();
+        ctx.moveTo(0, y); ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawIso(x, y, w, d, h, color) {
+    const isoX = (x - y) * 0.866;
+    const isoY = (x + y) * 0.5;
+
+    // Main top face
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(isoX, isoY - h);
+    ctx.lineTo(isoX + w * 0.866, isoY + w * 0.5 - h);
+    ctx.lineTo(isoX + (w + d) * 0.866, isoY + (w - d) * 0.5 - h);
+    ctx.lineTo(isoX + d * 0.866, isoY + d * 0.5 - h);
+    ctx.closePath(); ctx.fill();
+
+    // Left face (shadowed)
+    ctx.fillStyle = shadeColor(color, -25);
+    ctx.beginPath();
+    ctx.moveTo(isoX, isoY - h);
+    ctx.lineTo(isoX + d * 0.866, isoY + d * 0.5 - h);
+    ctx.lineTo(isoX + d * 0.866, isoY + d * 0.5);
+    ctx.lineTo(isoX, isoY);
+    ctx.closePath(); ctx.fill();
+
+    // Right face (darker)
+    ctx.fillStyle = shadeColor(color, -45);
+    ctx.beginPath();
+    ctx.moveTo(isoX + d * 0.866, isoY + d * 0.5 - h);
+    ctx.lineTo(isoX + (w + d) * 0.866, isoY + (w - d) * 0.5 - h);
+    ctx.lineTo(isoX + (w + d) * 0.866, isoY + (w - d) * 0.5);
+    ctx.lineTo(isoX + d * 0.866, isoY + d * 0.5);
+    ctx.closePath(); ctx.fill();
+  }
+
+  function drawWindows(b, baseX, baseY) {
+    const winColor = isNight ? NEON_CYAN : '#ffdca3';
+    const glowColor = isNight ? NEON_PINK : 'transparent';
+
+    b.windows.forEach(win => {
+      const wx = baseX + win.c * 7 + 3;
+      const wy = baseY - b.h + win.r * 9 + 6;
+
+      if (isNight && win.lit) {
+        ctx.fillStyle = NEON_CYAN;
+        ctx.shadowColor = NEON_CYAN;
+        ctx.shadowBlur = 6;
+      } else if (!isNight) {
+        ctx.fillStyle = '#ffdca3';
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.fillStyle = '#0a1320';
+        ctx.shadowBlur = 0;
+      }
+
+      ctx.fillRect(wx, wy, 5, 6);
+      ctx.shadowBlur = 0;
+    });
+  }
+
+  function drawRoof(b, isoX, isoY) {
+    if (b.isLandmark) {
+      // Landmark tower with neon crown
+      ctx.fillStyle = isNight ? '#ff28b4' : '#f4a261';
+      ctx.shadowColor = isNight ? '#ff28b4' : '#f4a261';
+      ctx.shadowBlur = isNight ? 12 : 0;
+      ctx.beginPath();
+      ctx.moveTo(isoX + b.w * 0.45, isoY - b.h - 22);
+      ctx.lineTo(isoX + b.w * 0.55, isoY - b.h - 6);
+      ctx.lineTo(isoX + b.w * 0.5, isoY - b.h);
+      ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+    } else if (b.h > 80) {
+      // Tall buildings get a neon edge at top
+      ctx.fillStyle = isNight ? 'rgba(0,245,255,0.35)' : 'rgba(255,255,255,0.15)';
+      ctx.fillRect(isoX, isoY - b.h - 3, b.w * 0.866, 3);
+    }
+  }
+
+  function drawBuildings() {
+    // Sort back-to-front by (x+y)
+    buildings.sort((a, b) => (a.x + a.y) - (b.x + b.y));
+
+    buildings.forEach(b => {
+      const isoX = (b.x - camera.x) * camera.zoom + width / 2 - (b.y - camera.y) * camera.zoom * 0.5;
+      const isoY = (b.x - camera.x) * camera.zoom * 0.5 + (b.y - camera.y) * camera.zoom * 0.5 + height / 2;
+
+      if (isoX < -250 || isoX > width + 250 || isoY < -250 || isoY > height + 250) return;
+
+      const color = isNight ? shadeColor(b.color, -35) : b.color;
+      drawIso(isoX, isoY, b.w * camera.zoom, b.d * camera.zoom, b.h * camera.zoom, color);
+      drawWindows(b, isoX, isoY);
+      drawRoof(b, isoX, isoY);
+    });
+  }
+
+  function drawVehicles() {
+    vehicles.forEach(v => {
+      ctx.fillStyle = v.color;
+      if (v.dir === 1) {
+        // Vertical (down street)
+        ctx.fillRect(v.x - 5, v.y - 10, 10, 20);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(v.x - 4, v.y - 7, 8, 5);
+      } else {
+        // Horizontal (across street)
+        ctx.fillRect(v.x - 10, v.y - 5, 20, 10);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(v.x - 7, v.y - 4, 5, 8);
+      }
+      ctx.fillStyle = v.color;
+    });
+  }
+
+  function updateVehicles(dt) {
+    if (!hasTraffic) return;
+    if (reducedMotion) return;
+
+    if (vehicles.length < 22 && Math.random() < 0.08) {
+      const startTop = Math.random() < 0.5;
+      const gridW = Math.ceil(width / GRID_SIZE);
+      const gridH = Math.ceil(height / GRID_SIZE);
+      let x, y, dir;
+      if (startTop) {
+        const roadIdx = Math.floor(Math.random() * (gridW / 5)) * 5 + 2;
+        x = roadIdx * GRID_SIZE;
+        y = -20;
+        dir = 1;
+      } else {
+        const roadIdx = Math.floor(Math.random() * (gridH / 5)) * 5 + 2;
+        x = -20;
+        y = roadIdx * GRID_SIZE;
+        dir = 2;
+      }
+      vehicles.push({
+        x, y, dir,
+        speed: 60 + Math.random() * 100,
+        color: [NEON_CYAN, NEON_PINK, NEON_AMBER, '#ff5e8a', '#5effe6'][randint(0,4)]
+      });
+    }
+
+    vehicles = vehicles.filter(v => {
+      if (v.dir === 1) {
+        v.y += v.speed * dt;
+        return v.y < height + 30;
+      } else {
+        v.x += v.speed * dt;
+        return v.x < width + 30;
+      }
+    });
+  }
+
+  function render() {
+    ctx.save();
+
+    // Earthquake shake
+    if (isEarthquake && !reducedMotion) {
+      const shakeX = (Math.random() - 0.5) * 18;
+      const shakeY = (Math.random() - 0.5) * 18;
+      ctx.translate(shakeX, shakeY);
+    }
+
+    drawSky();
+    drawStreets();
+    drawBuildings();
+
+    if (hasTraffic) drawVehicles();
+
+    // Night overlay for atmosphere
+    if (isNight) {
+      ctx.fillStyle = 'rgba(2, 6, 18, 0.2)';
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    ctx.restore();
+  }
+
+  function animate(timestamp) {
+    requestAnimationFrame(animate);
+
+    const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+    lastFrameTime = timestamp;
+
+    frameCount++;
+    const now = performance.now();
+    if (now - lastFpsUpdate > 1000) {
+      currentFps = Math.round(frameCount * 1000 / (now - lastFpsUpdate));
+      fpsEl.textContent = 'FPS: ' + currentFps;
+      frameCount = 0;
+      lastFpsUpdate = now;
+    }
+
+    if (isEarthquake) {
+      earthquakeTime += dt;
+      if (earthquakeTime > 3) {
+        isEarthquake = false;
+        earthquakeTime = 0;
+        earthquakeBadge.classList.add('hidden');
+      }
+    }
+
+    updateVehicles(dt);
+    render();
+  }
+
+  function setupControls() {
+    btnRegenerate.addEventListener('click', () => generateCity());
+
+    btnDayNight.addEventListener('click', () => {
+      isNight = !isNight;
+      buildings.forEach(b => {
+        b.windows.forEach(w => {
+          if (isNight) w.lit = Math.random() > 0.35;
+        });
+      });
+    });
+
+    btnEarthquake.addEventListener('click', () => {
+      isEarthquake = true;
+      earthquakeTime = 0;
+      earthquakeBadge.classList.remove('hidden');
+      setTimeout(() => {
+        if (isEarthquake) {
+          isEarthquake = false;
+          earthquakeBadge.classList.add('hidden');
+        }
+      }, 3100);
+    });
+
+    btnTraffic.addEventListener('click', () => {
+      hasTraffic = !hasTraffic;
+      if (!hasTraffic) vehicles = [];
+    });
+
+    // Pan and zoom
+    canvas.addEventListener('mousedown', e => {
+      isDragging = true;
+      lastMouse = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      camera.x += (e.clientX - lastMouse.x) / camera.zoom;
+      camera.y += (e.clientY - lastMouse.y) / camera.zoom;
+      lastMouse = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener('mouseup', () => isDragging = false);
+    canvas.addEventListener('mouseleave', () => isDragging = false);
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 0.92 : 1.08;
+      camera.zoom = Math.max(0.4, Math.min(3.5, camera.zoom * factor));
+    }, { passive: false });
+
+    window.addEventListener('resize', resize);
+  }
+
+  resize();
+  setupControls();
+  lastFrameTime = performance.now();
+  animate(lastFrameTime);
+})();
+</script>
+</body>
+</html>

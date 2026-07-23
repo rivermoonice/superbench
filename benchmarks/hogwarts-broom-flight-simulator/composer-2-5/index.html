@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070b1b">
+  <title>Hogwarts Broom Flight Simulator</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="flight-canvas" aria-label="A cinematic 3D broom flight over a moonlit wizarding world"></canvas>
+  <div class="vignette"></div>
+  <div class="hud" aria-live="polite">
+    <header class="brand-lockup">
+      <div class="crest">✦</div>
+      <div>
+        <div class="eyebrow">AERIAL STUDIES · YEAR 1892</div>
+        <h1>Hogwarts <span>Broom Flight</span></h1>
+      </div>
+    </header>
+    <section class="telemetry glass-panel">
+      <div class="telemetry-title"><span class="signal-dot"></span> FLIGHT TELEMETRY</div>
+      <div class="telemetry-grid">
+        <div><span>FPS</span><strong id="fps">60</strong></div>
+        <div><span>SPEED</span><strong id="speed">128</strong><small> km/h</small></div>
+        <div><span>CAMERA</span><strong id="camera-mode">CINEMATIC</strong></div>
+      </div>
+      <div class="route-readout"><span id="route-index">01</span><div><small>CURRENT ROUTE</small><strong id="route-name">CASTLE ARRIVAL</strong></div></div>
+    </section>
+    <div class="route-progress"><span id="progress-bar"></span></div>
+    <div class="route-markers" id="route-markers"></div>
+    <footer class="controls glass-panel">
+      <span class="key"><b>SPACE</b> pause flight</span>
+      <span class="key"><b>←</b><b>→</b> routes</span>
+      <span class="key"><b>M</b> camera</span>
+      <span class="key"><b>F</b> fast mode</span>
+    </footer>
+    <div class="status-pill" id="status-pill"><span class="pulse"></span><span id="status-text">AUTO-FLIGHT ACTIVE</span></div>
+  </div>
+  <div class="loading" id="loading"><div class="loading-mark">✦</div><span>Preparing the grounds...</span></div>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

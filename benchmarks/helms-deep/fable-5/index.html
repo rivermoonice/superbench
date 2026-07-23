@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helm's Deep - The Hornburg | Fable 5 Benchmark</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            overflow: hidden;
+            background: #0a0a0f;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+        #blocker {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 50%, #0a0a0f 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            cursor: pointer;
+        }
+        #blocker.hidden {
+            display: none;
+        }
+        #blocker h1 {
+            font-size: 3.5rem;
+            color: #c9a227;
+            text-shadow: 0 0 30px rgba(201, 162, 39, 0.5), 0 4px 8px rgba(0,0,0,0.8);
+            margin-bottom: 1rem;
+            letter-spacing: 0.3em;
+            font-weight: 300;
+        }
+        #blocker h2 {
+            font-size: 1.2rem;
+            color: #8b7355;
+            margin-bottom: 3rem;
+            font-weight: 300;
+            letter-spacing: 0.2em;
+        }
+        #blocker .controls-info {
+            background: rgba(20, 20, 30, 0.8);
+            border: 1px solid #3a3a4a;
+            padding: 2rem 3rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+        }
+        #blocker .controls-info h3 {
+            color: #c9a227;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+            letter-spacing: 0.15em;
+        }
+        #blocker .controls-info p {
+            color: #9a9aaa;
+            font-size: 0.85rem;
+            line-height: 1.8;
+        }
+        #blocker .controls-info span {
+            display: inline-block;
+            background: #2a2a3a;
+            color: #c9a227;
+            padding: 0.2rem 0.6rem;
+            border-radius: 4px;
+            font-family: monospace;
+            margin: 0 0.2rem;
+        }
+        #blocker .start-hint {
+            color: #6a6a7a;
+            font-size: 0.9rem;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+            z-index: 50;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.6);
+        }
+        #crosshair::before {
+            width: 2px;
+            height: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        #crosshair::after {
+            width: 100%;
+            height: 2px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        #hud {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            color: #8a8a9a;
+            font-size: 0.75rem;
+            z-index: 50;
+            pointer-events: none;
+        }
+        #hud p {
+            margin: 0.3rem 0;
+        }
+        #loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #c9a227;
+            font-size: 1.2rem;
+            z-index: 200;
+        }
+        #loading.hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">Loading Helm's Deep...</div>
+    <div id="canvas-container"></div>
+    <div id="crosshair"></div>
+    <div id="blocker">
+        <h1>HELM'S DEEP</h1>
+        <h2>THE HORNBURG</h2>
+        <div class="controls-info">
+            <h3>CONTROLS</h3>
+            <p>
+                <span>W</span><span>A</span><span>S</span><span>D</span> Move<br>
+                <span>MOUSE</span> Look around<br>
+                <span>SPACE</span> Jump<br>
+                <span>SHIFT</span> Run<br>
+                <span>ESC</span> Pause
+            </p>
+        </div>
+        <p class="start-hint">Click to enter Helm's Deep</p>
+    </div>
+    <div id="hud">
+        <p>Fable 5 Benchmark - Helm's Deep</p>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // ============================================
+        // CONFIGURATION
+        // ============================================
+        const CONFIG = {
+            player: {
+                height: 1.7,
+                radius: 0.4,
+                walkSpeed: 5,
+                runSpeed: 9,
+                jumpForce: 8,
+                gravity: 20
+            },
+            fog: {
+                color: 0x1a2535,
+                near: 10,
+                far: 120
+            },
+            lighting: {
+                ambient: 0x2a3545,
+                torch: 0xffaa44,
+                moonlight: 0x6688aa
+            },
+            rain: {
+                count: 3000,
+                speed: 25,
+                size: 0.05
+            }
+        };
+
+        // ============================================
+        // GLOBAL VARIABLES
+        // ============================================
+        let scene, camera, renderer;
+        let player = {
+            velocity: new THREE.Vector3(),
+            onGround: true,
+            canJump: true
+        };
+        let moveState = {
+            forward: false,
+            backward: false,
+            left: false,
+            right: false,
+            jump: false,
+            run: false
+        };
+        let euler = new THREE.Euler(0, 0, 0, 'YXZ');
+        let collisionObjects = [];
+        let rain, rainGeometry, rainVelocities;
+        let clock = new THREE.Clock();
+        let isLocked = false;
+
+        // ============================================
+        // TEXTURE GENERATORS
+        // ============================================
+        function createStoneTexture(baseColor, variation = 30) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            const r = (baseColor >> 16) & 255;
+            const g = (baseColor >> 8) & 255;
+            const b = baseColor & 255;
+
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Add noise and variation
+            for (let i = 0; i < 15000; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const size = Math.random() * 3 + 1;
+                const adjust = (Math.random() - 0.5) * variation;
+                ctx.fillStyle = `rgb(${Math.max(0,Math.min(255,r+adjust))},${Math.max(0,Math.min(255,g+adjust))},${Math.max(0,Math.min(255,b+adjust))})`;
+                ctx.fillRect(x, y, size, size);
+            }
+
+            // Add cracks and lines
+            ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 20; i++) {
+                ctx.beginPath();
+                let x = Math.random() * 512;
+                let y = Math.random() * 512;
+                ctx.moveTo(x, y);
+                for (let j = 0; j < 5; j++) {
+                    x += (Math.random() - 0.5) * 40;
+                    y += Math.random() * 30;
+                    ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+
+            // Add wet/shiny patches
+            for (let i = 0; i < 15; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const radius = Math.random() * 30 + 10;
+                const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+                gradient.addColorStop(0, 'rgba(255,255,255,0.15)');
+                gradient.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            return texture;
+        }
+
+        function createGroundTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Base muddy ground color
+            ctx.fillStyle = '#2a2520';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Add mud variation
+            for (let i = 0; i < 20000; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const size = Math.random() * 4 + 1;
+                const adjust = (Math.random() - 0.5) * 40;
+                const r = Math.max(0, Math.min(255, 42 + adjust));
+                const g = Math.max(0, Math.min(255, 37 + adjust));
+                const b = Math.max(0, Math.min(255, 32 + adjust));
+                ctx.fillStyle = `rgb(${r},${g},${b})`;
+                ctx.fillRect(x, y, size, size);
+            }
+
+            // Add wet puddles
+            for (let i = 0; i < 10; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const radius = Math.random() * 50 + 20;
+                const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+                gradient.addColorStop(0, 'rgba(30,40,50,0.6)');
+                gradient.addColorStop(0.5, 'rgba(40,50,60,0.3)');
+                gradient.addColorStop(1, 'rgba(42,37,32,0)');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.ellipse(x, y, radius, radius * 0.6, Math.random() * Math.PI, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Add scattered stones
+            ctx.fillStyle = '#4a4540';
+            for (let i = 0; i < 50; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const size = Math.random() * 8 + 2;
+                ctx.beginPath();
+                ctx.ellipse(x, y, size, size * 0.7, Math.random() * Math.PI, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(8, 8);
+            return texture;
+        }
+
+        function createWoodTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#3a2a1a';
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Wood grain
+            ctx.strokeStyle = 'rgba(60,40,20,0.4)';
+            ctx.lineWidth = 2;
+            for (let y = 0; y < 256; y += 8 + Math.random() * 4) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                let x = 0;
+                while (x < 256) {
+                    x += Math.random() * 20 + 5;
+                    ctx.lineTo(x, y + (Math.random() - 0.5) * 3);
+                }
+                ctx.stroke();
+            }
+
+            // Knots
+            for (let i = 0; i < 3; i++) {
+                const x = Math.random() * 256;
+                const y = Math.random() * 256;
+                ctx.beginPath();
+                ctx.arc(x, y, 5 + Math.random() * 5, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(30,20,10,0.5)';
+                ctx.fill();
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            return texture;
+        }
+
+        // ============================================
+        // MATERIALS
+        // ============================================
+        const materials = {
+            stone: new THREE.MeshStandardMaterial({
+                map: createStoneTexture(0x4a4a50),
+                roughness: 0.85,
+                metalness: 0.1
+            }),
+            stoneDark: new THREE.MeshStandardMaterial({
+                map: createStoneTexture(0x35353a),
+                roughness: 0.9,
+                metalness: 0.05
+            }),
+            stoneLight: new THREE.MeshStandardMaterial({
+                map: createStoneTexture(0x5a5a60),
+                roughness: 0.8,
+                metalness: 0.1
+            }),
+            ground: new THREE.MeshStandardMaterial({
+                map: createGroundTexture(),
+                roughness: 0.95,
+                metalness: 0.0
+            }),
+            wood: new THREE.MeshStandardMaterial({
+                map: createWoodTexture(),
+                roughness: 0.8,
+                metalness: 0.0
+            }),
+            torch: new THREE.MeshStandardMaterial({
+                color: 0x4a3020,
+                roughness: 0.7
+            }),
+            metal: new THREE.MeshStandardMaterial({
+                color: 0x2a2a30,
+                roughness: 0.4,
+                metalness: 0.8
+            })
+        };
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a12);
+            scene.fog = new THREE.FogExp2(CONFIG.fog.color, 0.015);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 500);
+            camera.position.set(0, CONFIG.player.height, 30);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 0.8;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Lighting
+            setupLighting();
+
+            // Build the environment
+            buildNaturalBowl();
+            buildDeepingWall();
+            buildHornburg();
+            buildCourtyard();
+            buildCauseway();
+            buildGlitteringCaves();
+            buildDeepingCulvert();
+            buildRamp();
+            buildTorchesAndBraziers();
+            buildRainSystem();
+            buildOptionalDetails();
+
+            // Collision objects
+            buildCollisionMesh();
+
+            // Controls
+            setupControls();
+
+            // Hide loading
+            document.getElementById('loading').classList.add('hidden');
+
+            // Start animation
+            animate();
+        }
+
+        // ============================================
+        // LIGHTING
+        // ============================================
+        function setupLighting() {
+            // Ambient light (cool moonlight)
+            const ambient = new THREE.AmbientLight(CONFIG.lighting.ambient, 0.3);
+            scene.add(ambient);
+
+            // Hemisphere light (sky/ground)
+            const hemi = new THREE.HemisphereLight(0x4466aa, 0x222233, 0.2);
+            scene.add(hemi);
+
+            // Directional moonlight
+            const moon = new THREE.DirectionalLight(CONFIG.lighting.moonlight, 0.4);
+            moon.position.set(-50, 100, -50);
+            moon.castShadow = true;
+            moon.shadow.mapSize.width = 2048;
+            moon.shadow.mapSize.height = 2048;
+            moon.shadow.camera.near = 10;
+            moon.shadow.camera.far = 200;
+            moon.shadow.camera.left = -100;
+            moon.shadow.camera.right = 100;
+            moon.shadow.camera.top = 100;
+            moon.shadow.camera.bottom = -100;
+            scene.add(moon);
+        }
+
+        // ============================================
+        // NATURAL BOWL (Mountain Walls)
+        // ============================================
+        function buildNaturalBowl() {
+            const bowlGroup = new THREE.Group();
+
+            // Create mountainous rock walls encircling the valley
+            const rockMaterial = new THREE.MeshStandardMaterial({
+                map: createStoneTexture(0x3a3a40),
+                roughness: 0.95,
+                metalness: 0.05,
+                flatShading: true
+            });
+
+            // Mountain ring positions and sizes
+            const mountains = [
+                { x: 0, z: -80, scale: 1.5, rot: 0 },
+                { x: -60, z: -60, scale: 1.2, rot: 0.3 },
+                { x: 60, z: -60, scale: 1.3, rot: -0.2 },
+                { x: -80, z: -20, scale: 1.4, rot: 0.5 },
+                { x: 80, z: -20, scale: 1.1, rot: -0.4 },
+                { x: -90, z: 30, scale: 1.3, rot: 0.2 },
+                { x: 90, z: 30, scale: 1.5, rot: -0.3 },
+                { x: -70, z: 70, scale: 1.2, rot: 0.4 },
+                { x: 70, z: 70, scale: 1.4, rot: -0.1 },
+                { x: 0, z: 90, scale: 1.6, rot: 0 },
+                { x: -40, z: 100, scale: 1.1, rot: 0.2 },
+                { x: 40, z: 100, scale: 1.3, rot: -0.2 }
+            ];
+
+            mountains.forEach(m => {
+                // Create irregular mountain shape
+                const geometry = new THREE.ConeGeometry(25 * m.scale, 60 * m.scale, 8, 4);
+
+                // Distort vertices for rocky appearance
+                const pos = geometry.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const x = pos.getX(i);
+                    const y = pos.getY(i);
+                    const z = pos.getZ(i);
+                    const noise = (Math.random() - 0.5) * 8;
+                    pos.setX(i, x + noise * (1 - y / (60 * m.scale)));
+                    pos.setZ(i, z + noise * (1 - y / (60 * m.scale)));
+                }
+                geometry.computeVertexNormals();
+
+                const mountain = new THREE.Mesh(geometry, rockMaterial);
+                mountain.position.set(m.x, 25 * m.scale, m.z);
+                mountain.rotation.y = m.rot;
+                mountain.castShadow = true;
+                mountain.receiveShadow = true;
+                bowlGroup.add(mountain);
+            });
+
+            // Ground plane
+            const groundGeo = new THREE.PlaneGeometry(300, 300);
+            const ground = new THREE.Mesh(groundGeo, materials.ground);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            bowlGroup.add(ground);
+
+            scene.add(bowlGroup);
+        }
+
+        // ============================================
+        // DEEPING WALL
+        // ============================================
+        function buildDeepingWall() {
+            const wallGroup = new THREE.Group();
+
+            // The main curved wall - arc from -60 to 60 on X axis
+            const wallSegments = 30;
+            const wallRadius = 45;
+            const wallHeight = 18;
+            const wallThickness = 3;
+
+            for (let i = 0; i <= wallSegments; i++) {
+                const angle = (i / wallSegments) * Math.PI * 0.6 - Math.PI * 0.3;
+                const x = Math.sin(angle) * wallRadius;
+                const z = Math.cos(angle) * wallRadius - 20;
+
+                // Wall section
+                const sectionGeo = new THREE.BoxGeometry(5, wallHeight, wallThickness);
+                const section = new THREE.Mesh(sectionGeo, materials.stone);
+                section.position.set(x, wallHeight / 2, z);
+                section.rotation.y = -angle;
+                section.castShadow = true;
+                section.receiveShadow = true;
+                wallGroup.add(section);
+
+                // Crenellations on top
+                if (i % 2 === 0) {
+                    const crenGeo = new THREE.BoxGeometry(2, 3, wallThickness + 0.5);
+                    const cren = new THREE.Mesh(crenGeo, materials.stoneDark);
+                    cren.position.set(x, wallHeight + 1.5, z);
+                    cren.rotation.y = -angle;
+                    cren.castShadow = true;
+                    wallGroup.add(cren);
+                }
+            }
+
+            // Wall base/footing
+            const baseCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-55, 0, -12),
+                new THREE.Vector3(-30, 0, -16),
+                new THREE.Vector3(0, 0, -18),
+                new THREE.Vector3(30, 0, -16),
+                new THREE.Vector3(55, 0, -12)
+            ]);
+            const basePoints = baseCurve.getPoints(50);
+            const baseShape = new THREE.Shape();
+            baseShape.moveTo(-2, 0);
+            baseShape.lineTo(2, 0);
+            baseShape.lineTo(2, 2);
+            baseShape.lineTo(-2, 2);
+            baseShape.closePath();
+
+            basePoints.forEach((point, i) => {
+                if (i < basePoints.length - 1) {
+                    const extrudeSettings = {
+                        steps: 1,
+                        depth: 3,
+                        bevelEnabled: false
+                    };
+                    const geo = new THREE.ExtrudeGeometry(baseShape, extrudeSettings);
+                    const mesh = new THREE.Mesh(geo, materials.stoneDark);
+                    mesh.position.copy(point);
+                    mesh.position.y = 0;
+                    mesh.lookAt(basePoints[i + 1]);
+                    wallGroup.add(mesh);
+                }
+            });
+
+            scene.add(wallGroup);
+        }
+
+        // ============================================
+        // HORNBURG (Main Stronghold)
+        // ============================================
+        function buildHornburg() {
+            const hornburgGroup = new THREE.Group();
+
+            // Main tower (keep)
+            const towerGeo = new THREE.BoxGeometry(15, 35, 15);
+            const tower = new THREE.Mesh(towerGeo, materials.stone);
+            tower.position.set(0, 17.5, -35);
+            tower.castShadow = true;
+            tower.receiveShadow = true;
+            hornburgGroup.add(tower);
+
+            // Tower battlements
+            for (let x = -6; x <= 6; x += 4) {
+                for (let z = -6; z <= 6; z += 4) {
+                    if (Math.abs(x) === 6 || Math.abs(z) === 6) {
+                        const battlementGeo = new THREE.BoxGeometry(2, 4, 2);
+                        const battlement = new THREE.Mesh(battlementGeo, materials.stoneDark);
+                        battlement.position.set(x, 37 + 2, z - 35);
+                        battlement.castShadow = true;
+                        hornburgGroup.add(battlement);
+                    }
+                }
+            }
+
+            // Great hall extension
+            const hallGeo = new THREE.BoxGeometry(20, 20, 30);
+            const hall = new THREE.Mesh(hallGeo, materials.stoneLight);
+            hall.position.set(0, 10, -55);
+            hall.castShadow = true;
+            hall.receiveShadow = true;
+            hornburgGroup.add(hall);
+
+            // Hall roof
+            const roofGeo = new THREE.BoxGeometry(22, 2, 32);
+            const roof = new THREE.Mesh(roofGeo, materials.stoneDark);
+            roof.position.set(0, 21, -55);
+            roof.castShadow = true;
+            hornburgGroup.add(roof);
+
+            // Side towers
+            [-12, 12].forEach(x => {
+                const sideTowerGeo = new THREE.BoxGeometry(8, 25, 8);
+                const sideTower = new THREE.Mesh(sideTowerGeo, materials.stone);
+                sideTower.position.set(x, 12.5, -35);
+                sideTower.castShadow = true;
+                hornburgGroup.add(sideTower);
+
+                // Side tower top
+                const topGeo = new THREE.CylinderGeometry(5, 5, 3, 8);
+                const top = new THREE.Mesh(topGeo, materials.stoneDark);
+                top.position.set(x, 26.5, -35);
+                top.castShadow = true;
+                hornburgGroup.add(top);
+            });
+
+            // Main gate
+            const gateFrameGeo = new THREE.BoxGeometry(8, 12, 4);
+            const gateFrame = new THREE.Mesh(gateFrameGeo, materials.stoneDark);
+            gateFrame.position.set(0, 6, -15);
+            gateFrame.castShadow = true;
+            hornburgGroup.add(gateFrame);
+
+            // Gate opening (dark)
+            const gateOpenGeo = new THREE.BoxGeometry(5, 10, 4);
+            const gateOpenMat = new THREE.MeshBasicMaterial({ color: 0x050508 });
+            const gateOpen = new THREE.Mesh(gateOpenGeo, gateOpenMat);
+            gateOpen.position.set(0, 5, -15);
+            hornburgGroup.add(gateOpen);
+
+            // Wooden gate doors
+            const doorGeo = new THREE.BoxGeometry(2.2, 9, 0.5);
+            [-1.1, 1.1].forEach(x => {
+                const door = new THREE.Mesh(doorGeo, materials.wood);
+                door.position.set(x, 4.5, -14.8);
+                door.castShadow = true;
+                hornburgGroup.add(door);
+            });
+
+            // Wooden hoarding (overhanging walkway)
+            const hoardingGeo = new THREE.BoxGeometry(18, 1.5, 4);
+            const hoarding = new THREE.Mesh(hoardingGeo, materials.wood);
+            hoarding.position.set(0, 12, -26);
+            hoarding.castShadow = true;
+            hornburgGroup.add(hoarding);
+
+            // Hoarding supports
+            for (let x = -7; x <= 7; x += 3.5) {
+                const supportGeo = new THREE.BoxGeometry(0.4, 3, 0.4);
+                const support = new THREE.Mesh(supportGeo, materials.wood);
+                support.position.set(x, 10.5, -24);
+                support.castShadow = true;
+                hornburgGroup.add(support);
+            }
+
+            scene.add(hornburgGroup);
+        }
+
+        // ============================================
+        // COURTYARD
+        // ============================================
+        function buildCourtyard() {
+            const courtyardGroup = new THREE.Group();
+
+            // Courtyard floor
+            const floorGeo = new THREE.PlaneGeometry(40, 50);
+            const floor = new THREE.Mesh(floorGeo, materials.ground);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set(0, 0.1, -10);
+            floor.receiveShadow = true;
+            courtyardGroup.add(floor);
+
+            // Supply crates
+            const cratePositions = [
+                { x: -12, z: 5 }, { x: -14, z: 3 }, { x: -13, z: 7 },
+                { x: 12, z: 0 }, { x: 14, z: 2 },
+                { x: 10, z: 15 }, { x: 11, z: 13 }
+            ];
+
+            cratePositions.forEach(pos => {
+                const size = 1 + Math.random() * 0.5;
+                const crateGeo = new THREE.BoxGeometry(size, size, size);
+                const crate = new THREE.Mesh(crateGeo, materials.wood);
+                crate.position.set(pos.x, size / 2, pos.z);
+                crate.rotation.y = Math.random() * Math.PI;
+                crate.castShadow = true;
+                crate.receiveShadow = true;
+                courtyardGroup.add(crate);
+            });
+
+            // Wooden scaffolding
+            for (let z = -5; z <= 15; z += 8) {
+                // Vertical posts
+                [-8, 8].forEach(x => {
+                    const postGeo = new THREE.BoxGeometry(0.3, 8, 0.3);
+                    const post = new THREE.Mesh(postGeo, materials.wood);
+                    post.position.set(x, 4, z);
+                    post.castShadow = true;
+                    courtyardGroup.add(post);
+                });
+
+                // Horizontal beams
+                const beamGeo = new THREE.BoxGeometry(16.5, 0.3, 0.3);
+                const beam = new THREE.Mesh(beamGeo, materials.wood);
+                beam.position.set(0, 8, z);
+                beam.castShadow = true;
+                courtyardGroup.add(beam);
+            }
+
+            // Weapon racks / armor stands
+            [-15, 15].forEach(x => {
+                const rackGeo = new THREE.BoxGeometry(0.2, 3, 2);
+                const rack = new THREE.Mesh(rackGeo, materials.metal);
+                rack.position.set(x, 1.5, -5);
+                courtyardGroup.add(rack);
+            });
+
+            scene.add(courtyardGroup);
+        }
+
+        // ============================================
+        // CAUSEWAY (Sloping approach to gate)
+        // ============================================
+        function buildCauseway() {
+            const causewayGroup = new THREE.Group();
+
+            // Sloping causeway leading to gate
+            const causewayGeo = new THREE.BoxGeometry(12, 1, 25);
+            const causeway = new THREE.Mesh(causewayGeo, materials.stone);
+            causeway.position.set(0, 0.5, 5);
+            causeway.rotation.x = -0.05;
+            causeway.receiveShadow = true;
+            causewayGroup.add(causeway);
+
+            // Causeway side walls
+            [-7, 7].forEach(x => {
+                const wallGeo = new THREE.BoxGeometry(1.5, 3, 25);
+                const wall = new THREE.Mesh(wallGeo, materials.stoneDark);
+                wall.position.set(x, 1.5, 5);
+                wall.castShadow = true;
+                wall.receiveShadow = true;
+                causewayGroup.add(wall);
+            });
+
+            // Steps
+            for (let i = 0; i < 8; i++) {
+                const stepGeo = new THREE.BoxGeometry(12, 0.3, 1.5);
+                const step = new THREE.Mesh(stepGeo, materials.stone);
+                step.position.set(0, 0.15 + i * 0.15, -2 + i * 2.5);
+                step.receiveShadow = true;
+                causewayGroup.add(step);
+            }
+
+            scene.add(causewayGroup);
+        }
+
+        // ============================================
+        // GLITTERING CAVES ENTRANCE
+        // ============================================
+        function buildGlitteringCaves() {
+            const caveGroup = new THREE.Group();
+
+            // Cave entrance (large arch)
+            const archGeo = new THREE.TorusGeometry(6, 2, 8, 16, Math.PI);
+            const arch = new THREE.Mesh(archGeo, materials.stoneDark);
+            arch.position.set(0, 6, 25);
+            arch.rotation.x = Math.PI;
+            arch.castShadow = true;
+            caveGroup.add(arch);
+
+            // Cave interior (darkness)
+            const caveInteriorGeo = new THREE.PlaneGeometry(14, 12);
+            const caveInteriorMat = new THREE.MeshBasicMaterial({ color: 0x030305 });
+            const caveInterior = new THREE.Mesh(caveInteriorGeo, caveInteriorMat);
+            caveInterior.position.set(0, 5, 25);
+            caveInterior.rotation.y = Math.PI;
+            caveGroup.add(caveInterior);
+
+            // Stone frame around entrance
+            const frameGeo = new THREE.TorusGeometry(6.5, 0.5, 6, 16, Math.PI);
+            const frame = new THREE.Mesh(frameGeo, materials.stoneLight);
+            frame.position.set(0, 6, 24);
+            frame.rotation.x = Math.PI;
+            frame.castShadow = true;
+            caveGroup.add(frame);
+
+            // Crystal formations (subtle glints)
+            const crystalMat = new THREE.MeshStandardMaterial({
+                color: 0x88aacc,
+                emissive: 0x223344,
+                emissiveIntensity: 0.3,
+                transparent: true,
+                opacity: 0.7
+            });
+
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI - Math.PI / 2;
+                const x = Math.cos(angle) * 8;
+                const z = 24 + Math.sin(angle) * 3;
+                const height = 1 + Math.random() * 2;
+
+                const crystalGeo = new THREE.ConeGeometry(0.3, height, 4);
+                const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+                crystal.position.set(x, height / 2, z);
+                crystal.rotation.z = (Math.random() - 0.5) * 0.3;
+                caveGroup.add(crystal);
+            }
+
+            scene.add(caveGroup);
+        }
+
+        // ============================================
+        // DEEPING CULVERT / STREAM
+        // ============================================
+        function buildDeepingCulvert() {
+            const culvertGroup = new THREE.Group();
+
+            // Culvert channel
+            const channelGeo = new THREE.BoxGeometry(4, 2, 60);
+            const channelMat = new THREE.MeshStandardMaterial({
+                color: 0x2a3040,
+                roughness: 0.3,
+                metalness: 0.2
+            });
+            const channel = new THREE.Mesh(channelGeo, channelMat);
+            channel.position.set(-25, -0.5, -5);
+            culvertGroup.add(channel);
+
+            // Water in channel
+            const waterGeo = new THREE.PlaneGeometry(3, 58);
+            const waterMat = new THREE.MeshStandardMaterial({
+                color: 0x334455,
+                transparent: true,
+                opacity: 0.7,
+                roughness: 0.1,
+                metalness: 0.8
+            });
+            const water = new THREE.Mesh(waterGeo, waterMat);
+            water.rotation.x = -Math.PI / 2;
+            water.position.set(-25, 0.1, -5);
+            culvertGroup.add(water);
+
+            // Stone edges
+            [-23.5, -26.5].forEach(x => {
+                const edgeGeo = new THREE.BoxGeometry(0.5, 1, 60);
+                const edge = new THREE.Mesh(edgeGeo, materials.stone);
+                edge.position.set(x, 0.5, -5);
+                edge.castShadow = true;
+                culvertGroup.add(edge);
+            });
+
+            scene.add(culvertGroup);
+        }
+
+        // ============================================
+        // INTERNAL RAMP
+        // ============================================
+        function buildRamp() {
+            const rampGroup = new THREE.Group();
+
+            // Ramp from courtyard level to causeway
+            const rampGeo = new THREE.BoxGeometry(8, 1, 15);
+            const ramp = new THREE.Mesh(rampGeo, materials.stone);
+            ramp.position.set(0, 0.5, 0);
+            ramp.rotation.x = 0.1;
+            ramp.receiveShadow = true;
+            rampGroup.add(ramp);
+
+            // Ramp walls
+            [-5, 5].forEach(x => {
+                const wallGeo = new THREE.BoxGeometry(1, 3, 15);
+                const wall = new THREE.Mesh(wallGeo, materials.stoneDark);
+                wall.position.set(x, 1.5, 0);
+                wall.castShadow = true;
+                rampGroup.add(wall);
+            });
+
+            scene.add(rampGroup);
+        }
+
+        // ============================================
+        // TORCHES AND BRAZIERS
+        // ============================================
+        function buildTorchesAndBraziers() {
+            const torchGroup = new THREE.Group();
+
+            // Torch positions along walls
+            const torchPositions = [
+                // Along Deeping Wall
+                { x: -40, y: 4, z: -8, rot: 0 },
+                { x: -20, y: 4, z: -14, rot: 0.3 },
+                { x: 0, y: 4, z: -16, rot: 0 },
+                { x: 20, y: 4, z: -14, rot: -0.3 },
+                { x: 40, y: 4, z: -8, rot: 0 },
+                // Along Hornburg walls
+                { x: -8, y: 8, z: -28, rot: 0 },
+                { x: 8, y: 8, z: -28, rot: 0 },
+                // Courtyard
+                { x: -10, y: 3, z: 10, rot: 0 },
+                { x: 10, y: 3, z: 10, rot: 0 },
+                { x: -10, y: 3, z: -10, rot: 0 },
+                { x: 10, y: 3, z: -10, rot: 0 },
+                // Causeway sides
+                { x: -8, y: 2.5, z: 5, rot: Math.PI / 2 },
+                { x: 8, y: 2.5, z: 5, rot: -Math.PI / 2 },
+                { x: -8, y: 2.5, z: -5, rot: Math.PI / 2 },
+                { x: 8, y: 2.5, z: -5, rot: -Math.PI / 2 },
+                // Glittering Caves entrance
+                { x: -8, y: 3, z: 23, rot: Math.PI / 4 },
+                { x: 8, y: 3, z: 23, rot: -Math.PI / 4 }
+            ];
+
+            torchPositions.forEach(pos => {
+                // Torch handle
+                const handleGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.5, 6);
+                const handle = new THREE.Mesh(handleGeo, materials.torch);
+                handle.position.set(pos.x, pos.y, pos.z);
+                handle.rotation.z = Math.PI / 6;
+                handle.rotation.y = pos.rot || 0;
+                torchGroup.add(handle);
+
+                // Flame light
+                const light = new THREE.PointLight(CONFIG.lighting.torch, 2, 12);
+                light.position.set(
+                    pos.x + Math.cos(pos.rot || 0) * 0.5,
+                    pos.y + 0.8,
+                    pos.z + Math.sin(pos.rot || 0) * 0.5
+                );
+                light.castShadow = false;
+                torchGroup.add(light);
+
+                // Flame sprite
+                const flameGeo = new THREE.SphereGeometry(0.15, 8, 8);
+                const flameMat = new THREE.MeshBasicMaterial({
+                    color: 0xffaa44,
+                    transparent: true,
+                    opacity: 0.9
+                });
+                const flame = new THREE.Mesh(flameGeo, flameMat);
+                flame.position.copy(light.position);
+                flame.scale.set(1, 1.5, 1);
+                torchGroup.add(flame);
+            });
+
+            // Braziers (larger fire pits)
+            const brazierPositions = [
+                { x: -35, z: -20 },
+                { x: 35, z: -20 },
+                { x: 0, z: 20 }
+            ];
+
+            brazierPositions.forEach(pos => {
+                // Brazier base
+                const baseGeo = new THREE.CylinderGeometry(0.8, 1, 1.5, 8);
+                const base = new THREE.Mesh(baseGeo, materials.stone);
+                base.position.set(pos.x, 0.75, pos.z);
+                base.castShadow = true;
+                torchGroup.add(base);
+
+                // Fire light
+                const fireLight = new THREE.PointLight(0xff6622, 4, 20);
+                fireLight.position.set(pos.x, 2.5, pos.z);
+                fireLight.castShadow = true;
+                torchGroup.add(fireLight);
+
+                // Fire particles (simple spheres)
+                for (let i = 0; i < 5; i++) {
+                    const fireGeo = new THREE.SphereGeometry(0.3 + Math.random() * 0.2, 6, 6);
+                    const fireMat = new THREE.MeshBasicMaterial({
+                        color: new THREE.Color().setHSL(0.08, 1, 0.5 + Math.random() * 0.2),
+                        transparent: true,
+                        opacity: 0.8
+                    });
+                    const fire = new THREE.Mesh(fireGeo, fireMat);
+                    fire.position.set(
+                        pos.x + (Math.random() - 0.5) * 0.4,
+                        1.5 + Math.random() * 1,
+                        pos.z + (Math.random() - 0.5) * 0.4
+                    );
+                    torchGroup.add(fire);
+                }
+            });
+
+            scene.add(torchGroup);
+        }
+
+        // ============================================
+        // RAIN PARTICLE SYSTEM
+        // ============================================
+        function buildRainSystem() {
+            rainGeometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(CONFIG.rain.count * 3);
+            rainVelocities = new Float32Array(CONFIG.rain.count);
+
+            for (let i = 0; i < CONFIG.rain.count; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 200;
+                positions[i * 3 + 1] = Math.random() * 80;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 200;
+                rainVelocities[i] = CONFIG.rain.speed + Math.random() * 10;
+            }
+
+            rainGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+            const rainMaterial = new THREE.PointsMaterial({
+                color: 0x8899aa,
+                size: CONFIG.rain.size,
+                transparent: true,
+                opacity: 0.6,
+                depthWrite: false
+            });
+
+            rain = new THREE.Points(rainGeometry, rainMaterial);
+            scene.add(rain);
+        }
+
+        function updateRain(delta) {
+            const positions = rainGeometry.attributes.position.array;
+
+            for (let i = 0; i < CONFIG.rain.count; i++) {
+                positions[i * 3 + 1] -= rainVelocities[i] * delta;
+
+                // Add wind sway
+                positions[i * 3] += Math.sin(positions[i * 3 + 1] * 0.1) * 0.1;
+
+                // Reset raindrop when it falls below ground
+                if (positions[i * 3 + 1] < 0) {
+                    positions[i * 3 + 1] = 80;
+                    positions[i * 3] = camera.position.x + (Math.random() - 0.5) * 100;
+                    positions[i * 3 + 2] = camera.position.z + (Math.random() - 0.5) * 100;
+                }
+            }
+
+            rainGeometry.attributes.position.needsUpdate = true;
+
+            // Keep rain around player
+            rain.position.x = 0;
+            rain.position.z = 0;
+        }
+
+        // ============================================
+        // OPTIONAL DETAILS (Siege ladders, debris, campfires)
+        // ============================================
+        function buildOptionalDetails() {
+            const detailsGroup = new THREE.Group();
+
+            // Siege ladders against Deeping Wall
+            const ladderPositions = [
+                { x: -25, z: -12, rot: 0.5 },
+                { x: -10, z: -15, rot: -0.3 },
+                { x: 15, z: -14, rot: 0.4 },
+                { x: 30, z: -10, rot: -0.2 }
+            ];
+
+            ladderPositions.forEach(pos => {
+                const ladderGroup = new THREE.Group();
+
+                // Ladder sides
+                [-0.4, 0.4].forEach(x => {
+                    const sideGeo = new THREE.BoxGeometry(0.1, 12, 0.1);
+                    const side = new THREE.Mesh(sideGeo, materials.wood);
+                    side.position.set(x, 6, 0);
+                    side.castShadow = true;
+                    ladderGroup.add(side);
+                });
+
+                // Ladder rungs
+                for (let y = 1; y <= 11; y += 1.5) {
+                    const rungGeo = new THREE.BoxGeometry(0.9, 0.1, 0.1);
+                    const rung = new THREE.Mesh(rungGeo, materials.wood);
+                    rung.position.set(0, y, 0);
+                    rung.castShadow = true;
+                    ladderGroup.add(rung);
+                }
+
+                ladderGroup.position.set(pos.x, 0, pos.z);
+                ladderGroup.rotation.z = -0.3; // Leaning angle
+                ladderGroup.rotation.y = pos.rot;
+                detailsGroup.add(ladderGroup);
+            });
+
+            // Broken debris in courtyard
+            const debrisPositions = [
+                { x: -5, z: 8 }, { x: 8, z: 12 }, { x: -12, z: 15 },
+                { x: 3, z: -8 }, { x: -8, z: -5 }, { x: 15, z: -3 }
+            ];
+
+            debrisPositions.forEach(pos => {
+                // Broken wooden planks
+                for (let i = 0; i < 3; i++) {
+                    const plankGeo = new THREE.BoxGeometry(
+                        0.3, 0.1, 1 + Math.random() * 2
+                    );
+                    const plank = new THREE.Mesh(plankGeo, materials.wood);
+                    plank.position.set(
+                        pos.x + (Math.random() - 0.5) * 2,
+                        0.05,
+                        pos.z + (Math.random() - 0.5) * 2
+                    );
+                    plank.rotation.y = Math.random() * Math.PI;
+                    plank.castShadow = true;
+                    detailsGroup.add(plank);
+                }
+
+                // Scattered arrows
+                for (let i = 0; i < 5; i++) {
+                    const arrowGeo = new THREE.BoxGeometry(0.02, 0.02, 0.4);
+                    const arrowMat = new THREE.MeshStandardMaterial({ color: 0x4a4030 });
+                    const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+                    arrow.position.set(
+                        pos.x + (Math.random() - 0.5) * 3,
+                        0.02,
+                        pos.z + (Math.random() - 0.5) * 3
+                    );
+                    arrow.rotation.y = Math.random() * Math.PI;
+                    arrow.rotation.x = Math.random() * 0.5 - 0.25;
+                    detailsGroup.add(arrow);
+                }
+            });
+
+            // Distant campfires in valley
+            const campfirePositions = [
+                { x: -50, z: 50 }, { x: -35, z: 60 },
+                { x: 40, z: 55 }, { x: 55, z: 45 },
+                { x: -60, z: 40 }, { x: 60, z: 35 }
+            ];
+
+            campfirePositions.forEach(pos => {
+                // Fire glow
+                const glowLight = new THREE.PointLight(0xff4422, 1, 15);
+                glowLight.position.set(pos.x, 1, pos.z);
+                detailsGroup.add(glowLight);
+
+                // Fire sprite
+                const fireGeo = new THREE.CircleGeometry(1, 8);
+                const fireMat = new THREE.MeshBasicMaterial({
+                    color: 0xff6633,
+                    transparent: true,
+                    opacity: 0.6,
+                    side: THREE.DoubleSide
+                });
+                const fire = new THREE.Mesh(fireGeo, fireMat);
+                fire.position.set(pos.x, 0.3, pos.z);
+                fire.rotation.x = -Math.PI / 2;
+                detailsGroup.add(fire);
+            });
+
+            scene.add(detailsGroup);
+        }
+
+        // ============================================
+        // COLLISION DETECTION
+        // ============================================
+        function buildCollisionMesh() {
+            // Build invisible collision geometry
+            // Deeping Wall collision
+            collisionObjects.push({
+                type: 'wall',
+                min: new THREE.Vector3(-60, 0, -25),
+                max: new THREE.Vector3(60, 20, -10)
+            });
+
+            // Hornburg walls
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(0, 10, -45),
+                size: new THREE.Vector3(25, 25, 20)
+            });
+
+            // Side towers
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(-12, 8, -35),
+                size: new THREE.Vector3(6, 20, 6)
+            });
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(12, 8, -35),
+                size: new THREE.Vector3(6, 20, 6)
+            });
+
+            // Courtyard boundaries
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(-20, 5, 0),
+                size: new THREE.Vector3(2, 10, 30)
+            });
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(20, 5, 0),
+                size: new THREE.Vector3(2, 10, 30)
+            });
+
+            // Glittering Caves entrance walls
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(-8, 5, 24),
+                size: new THREE.Vector3(2, 12, 4)
+            });
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(8, 5, 24),
+                size: new THREE.Vector3(2, 12, 4)
+            });
+
+            // Culvert walls
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(-23, 2, -5),
+                size: new THREE.Vector3(2, 4, 60)
+            });
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(-27, 2, -5),
+                size: new THREE.Vector3(2, 4, 60)
+            });
+
+            // Causeway walls
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(-7, 3, 5),
+                size: new THREE.Vector3(2, 6, 25)
+            });
+            collisionObjects.push({
+                type: 'box',
+                center: new THREE.Vector3(7, 3, 5),
+                size: new THREE.Vector3(2, 6, 25)
+            });
+
+            // Mountain boundaries (keep player in bowl)
+            collisionObjects.push({
+                type: 'cylinder',
+                center: new THREE.Vector3(0, 0, 0),
+                radius: 85,
+                height: 100
+            });
+        }
+
+        function checkCollision(position, radius) {
+            for (const obj of collisionObjects) {
+                if (obj.type === 'box' || obj.type === 'wall') {
+                    const min = obj.min || obj.center.clone().sub(obj.size);
+                    const max = obj.max || obj.center.clone().add(obj.size);
+
+                    // Expand by player radius
+                    const expandedMin = min.clone().subScalar(radius);
+                    const expandedMax = max.clone().addScalar(radius);
+
+                    if (position.x > expandedMin.x && position.x < expandedMax.x &&
+                        position.y > expandedMin.y && position.y < expandedMax.y &&
+                        position.z > expandedMin.z && position.z < expandedMax.z) {
+                        return true;
+                    }
+                } else if (obj.type === 'cylinder') {
+                    const dx = position.x - obj.center.x;
+                    const dz = position.z - obj.center.z;
+                    const dist = Math.sqrt(dx * dx + dz * dz);
+                    if (dist > obj.radius - radius) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function resolveCollision(position, velocity, radius) {
+            const steps = 4;
+            const stepVel = velocity.clone().multiplyScalar(1 / steps);
+
+            for (let i = 0; i < steps; i++) {
+                const newPos = position.clone().add(stepVel);
+
+                if (!checkCollision(newPos, radius)) {
+                    position.copy(newPos);
+                } else {
+                    // Try sliding along axes
+                    const xOnly = position.clone();
+                    xOnly.x += stepVel.x;
+                    if (!checkCollision(xOnly, radius)) {
+                        position.x = xOnly.x;
+                    }
+
+                    const zOnly = position.clone();
+                    zOnly.z += stepVel.z;
+                    if (!checkCollision(zOnly, radius)) {
+                        position.z = zOnly.z;
+                    }
+                }
+            }
+        }
+
+        // ============================================
+        // CONTROLS
+        // ============================================
+        function setupControls() {
+            const blocker = document.getElementById('blocker');
+
+            blocker.addEventListener('click', () => {
+                document.body.requestPointerLock();
+            });
+
+            document.addEventListener('pointerlockchange', () => {
+                isLocked = document.pointerLockElement === document.body;
+                blocker.classList.toggle('hidden', isLocked);
+            });
+
+            document.addEventListener('mousemove', (event) => {
+                if (!isLocked) return;
+
+                const sensitivity = 0.002;
+                euler.setFromQuaternion(camera.quaternion);
+                euler.y -= event.movementX * sensitivity;
+                euler.x -= event.movementY * sensitivity;
+                euler.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, euler.x));
+                camera.quaternion.setFromEuler(euler);
+            });
+
+            document.addEventListener('keydown', (event) => {
+                switch (event.code) {
+                    case 'KeyW': moveState.forward = true; break;
+                    case 'KeyS': moveState.backward = true; break;
+                    case 'KeyA': moveState.left = true; break;
+                    case 'KeyD': moveState.right = true; break;
+                    case 'Space':
+                        if (player.canJump && player.onGround) {
+                            player.velocity.y = CONFIG.player.jumpForce;
+                            player.onGround = false;
+                            player.canJump = false;
+                        }
+                        break;
+                    case 'ShiftLeft':
+                    case 'ShiftRight':
+                        moveState.run = true;
+                        break;
+                }
+            });
+
+            document.addEventListener('keyup', (event) => {
+                switch (event.code) {
+                    case 'KeyW': moveState.forward = false; break;
+                    case 'KeyS': moveState.backward = false; break;
+                    case 'KeyA': moveState.left = false; break;
+                    case 'KeyD': moveState.right = false; break;
+                    case 'Space': player.canJump = true; break;
+                    case 'ShiftLeft':
+                    case 'ShiftRight':
+                        moveState.run = false;
+                        break;
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function updatePlayer(delta) {
+            if (!isLocked) return;
+
+            // Get movement direction
+            const direction = new THREE.Vector3();
+            const forward = new THREE.Vector3();
+            const right = new THREE.Vector3();
+
+            camera.getWorldDirection(forward);
+            forward.y = 0;
+            forward.normalize();
+
+            right.crossVectors(forward, new THREE.Vector3(0, 1, 0));
+
+            if (moveState.forward) direction.add(forward);
+            if (moveState.backward) direction.sub(forward);
+            if (moveState.right) direction.add(right);
+            if (moveState.left) direction.sub(right);
+
+            direction.normalize();
+
+            // Apply speed
+            const speed = moveState.run ? CONFIG.player.runSpeed : CONFIG.player.walkSpeed;
+            player.velocity.x = direction.x * speed;
+            player.velocity.z = direction.z * speed;
+
+            // Apply gravity
+            player.velocity.y -= CONFIG.player.gravity * delta;
+
+            // Update position with collision
+            const newPosition = camera.position.clone();
+            newPosition.x += player.velocity.x * delta;
+            newPosition.z += player.velocity.z * delta;
+
+            // Check horizontal collision
+            if (!checkCollision(newPosition, CONFIG.player.radius)) {
+                camera.position.x = newPosition.x;
+                camera.position.z = newPosition.z;
+            }
+
+            // Vertical movement
+            newPosition.y = camera.position.y + player.velocity.y * delta;
+
+            // Ground collision
+            const groundLevel = CONFIG.player.height;
+            if (newPosition.y < groundLevel) {
+                newPosition.y = groundLevel;
+                player.velocity.y = 0;
+                player.onGround = true;
+            } else {
+                player.onGround = false;
+            }
+
+            camera.position.y = newPosition.y;
+        }
+
+        // ============================================
+        // ANIMATION LOOP
+        // ============================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = Math.min(clock.getDelta(), 0.1);
+
+            updatePlayer(delta);
+            updateRain(delta);
+
+            renderer.render(scene, camera);
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>

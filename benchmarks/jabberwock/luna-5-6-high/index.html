@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Jabberwock — A 3D Game in Verse</title>
+  <style>
+    :root{color-scheme:dark;--ink:#f7e9c8;--muted:#b6b39d;--line:rgba(247,233,200,.25);--gold:#f0b65d;--mint:#a8d9ad;--danger:#ef6b54;--night:#0b1620}
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;overflow:hidden;background:#07131c;color:var(--ink);font-family:"Avenir Next","Trebuchet MS",sans-serif}body{letter-spacing:.01em}canvas{display:block;position:fixed;inset:0;outline:none}
+    button{font:inherit;cursor:pointer;color:#101b1c;background:var(--gold);border:1px solid #ffd98d;border-radius:5px;padding:13px 20px;font-weight:800;letter-spacing:.04em;transition:transform .16s ease,background .16s ease,box-shadow .16s ease}button:hover{background:#ffd98d;box-shadow:0 8px 25px rgba(240,182,93,.2)}button:active{transform:translateY(1px) scale(.98)}button:focus-visible{outline:3px solid #fff;outline-offset:4px}
+    .hud{position:fixed;z-index:5;inset:0;pointer-events:none;padding:20px 22px;display:flex;justify-content:space-between;align-items:flex-start}.brand{font:800 12px/1.2 "Avenir Next",sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#f6d18a;text-shadow:0 2px 10px #07131c}.brand small{display:block;margin-top:6px;font:11px/1.4 "Courier New",monospace;letter-spacing:.09em;color:#c0c9b6;text-transform:none}.readout{min-width:180px;padding:12px 14px;background:rgba(6,18,24,.72);border:1px solid var(--line);border-radius:6px;backdrop-filter:blur(8px);font:11px/1.7 "Courier New",monospace;letter-spacing:.08em;text-transform:uppercase;color:#c0c9b6}.readout strong{color:var(--ink);font-size:14px}.readout .danger{color:var(--danger)}.meter{width:100%;height:4px;background:rgba(247,233,200,.16);margin-top:6px}.meter i{display:block;height:100%;width:100%;background:var(--gold);transition:width .2s ease}.hint{position:fixed;z-index:5;bottom:20px;left:50%;transform:translateX(-50%);font:11px/1.4 "Courier New",monospace;letter-spacing:.08em;text-transform:uppercase;color:#d7d5bd;background:rgba(6,18,24,.72);border:1px solid var(--line);border-radius:999px;padding:9px 14px;white-space:nowrap;pointer-events:none}
+    .panel{position:fixed;z-index:10;inset:0;display:grid;place-items:center;padding:24px;background:rgba(3,10,14,.78);backdrop-filter:blur(4px);text-align:center}.panel[hidden]{display:none}.panel-inner{width:min(720px,100%);max-height:calc(100dvh - 48px);overflow:auto;padding:clamp(24px,5vw,64px);border:1px solid rgba(240,182,93,.5);background:linear-gradient(140deg,rgba(12,34,37,.96),rgba(10,17,27,.97));box-shadow:0 30px 100px rgba(0,0,0,.45);border-radius:8px}.kicker{font:11px/1.4 "Courier New",monospace;letter-spacing:.24em;text-transform:uppercase;color:var(--mint)}h1,h2{margin:14px 0 20px;font-family:"Palatino Linotype","Book Antiqua",serif;font-weight:400;letter-spacing:.01em;color:#ffe1a1}h1{font-size:clamp(44px,9vw,96px);line-height:.92;text-transform:uppercase;text-shadow:0 5px 30px rgba(240,182,93,.2)}h2{font-size:clamp(32px,6vw,60px);line-height:1}.verse{margin:24px auto;max-width:600px;font:clamp(17px,2.2vw,23px)/1.55 "Palatino Linotype","Book Antiqua",serif;color:#f7e9c8;white-space:pre-line}.body-copy{max-width:570px;margin:0 auto 26px;color:#c3c8b6;font-size:14px;line-height:1.65}.panel .controls{margin:20px auto 26px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;font:11px/1.4 "Courier New",monospace;color:#aeb8a5}.key{display:inline-block;padding:4px 7px;border:1px solid rgba(247,233,200,.3);border-radius:3px;color:#f0c878}.screen-note{position:fixed;z-index:8;left:50%;top:24%;transform:translateX(-50%);padding:10px 15px;border-left:3px solid var(--gold);background:rgba(5,14,18,.86);color:#f8e8bd;font:12px/1.4 "Courier New",monospace;opacity:0;pointer-events:none;transition:opacity .2s ease}.screen-note.show{opacity:1}.flash{position:fixed;z-index:6;inset:0;background:rgba(239,107,84,.26);pointer-events:none;opacity:0}.flash.on{opacity:1}
+    @media(max-width:700px){.hud{padding:14px}.readout{min-width:148px;padding:8px 10px}.brand small{font-size:9px}.hint{bottom:12px;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}.panel-inner{padding:28px 20px}.verse{font-size:17px}.body-copy{font-size:13px}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}.panel{backdrop-filter:none}.readout{backdrop-filter:none}}
+  </style>
+</head>
+<body>
+  <div class="hud" aria-hidden="true">
+    <div class="brand">Jabberwock <small>a 3D game in verse</small></div>
+    <div class="readout"><div><strong id="zone">THE WABE</strong></div><div>FPS <strong id="fps">--</strong> · VITALITY <strong id="vitality">03</strong></div><div class="meter"><i id="vitalityMeter"></i></div><div id="bossReadout">JABBERWOCK · <span class="danger" id="bossHealth">03</span></div></div>
+  </div>
+  <div class="hint" id="hint">WASD / arrows move · drag to look · space strikes</div>
+  <div class="screen-note" id="screenNote" role="status" aria-live="polite"></div>
+  <div class="flash" id="flash"></div>
+
+  <section class="panel" id="intro" aria-labelledby="introTitle">
+    <div class="panel-inner">
+      <div class="kicker">The wabe · brillig light</div>
+      <h1 id="introTitle">Jabberwock</h1>
+      <div class="verse">’Twas brillig, and the slithy toves
+Did gyre and gimble in the wabe:
+All mimsy were the borogoves,
+And the mome raths outgrabe.</div>
+      <p class="body-copy">Walk the wabe, find the Tumtum tree, and carry the vorpal blade into the tulgey wood. The story is waiting in the dark.</p>
+      <div class="controls"><span><b class="key">WASD</b> move</span><span><b class="key">↑ ↓</b> move</span><span><b class="key">← →</b> turn</span><span><b class="key">SPACE</b> strike</span></div>
+      <button id="begin" type="button">Enter the wabe</button>
+    </div>
+  </section>
+
+  <section class="panel" id="warning" hidden aria-labelledby="warningTitle">
+    <div class="panel-inner">
+      <div class="kicker">Uffish thought · the wood inhales</div>
+      <h2 id="warningTitle">Beware the Jabberwock</h2>
+      <div class="verse">“Beware the Jabberwock, my son!
+The jaws that bite, the claws that catch!
+Beware the Jubjub bird, and shun
+The frumious Bandersnatch!”</div>
+      <p class="body-copy">The Tumtum tree bends toward a path of blue-black roots. Take one breath. Then cross the threshold and make the snicker-snack sing.</p>
+      <button id="enterWood" type="button">Step into the tulgey wood</button>
+    </div>
+  </section>
+
+  <section class="panel" id="victory" hidden aria-labelledby="victoryTitle">
+    <div class="panel-inner">
+      <div class="kicker">Frabjous day · callooh · callay</div>
+      <h2 id="victoryTitle">The head is won.</h2>
+      <div class="verse">One, two! One, two! And through and through
+The vorpal blade went snicker-snack!
+He left it dead, and with its head
+He went galumphing back.
+
+“And hast thou slain the Jabberwock?
+Come to my arms, my beamish boy!”</div>
+      <p class="body-copy">The eyes of flame are dark. In the brightened wabe, the slithy toves gyre and gimble beneath the Tumtum tree.</p>
+      <button id="again" type="button">Play the poem again</button>
+    </div>
+  </section>
+
+  <section class="panel" id="defeat" hidden aria-labelledby="defeatTitle">
+    <div class="panel-inner">
+      <div class="kicker">The tulgey wood · a close call</div>
+      <h2 id="defeatTitle">The wood keeps its secret.</h2>
+      <p class="body-copy">The Jabberwock still burbles in the dark. Keep moving when it lunges, then close the distance before the vorpal strike.</p>
+      <button id="retry" type="button">Return to the wabe</button>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+  (()=>{
+    'use strict';
+    if(!window.THREE)return;
+    const T=window.THREE, reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const $=id=>document.getElementById(id);
+    const scene=new T.Scene(); scene.background=new T.Color(0x9bc8bd); scene.fog=new T.Fog(0x9bc8bd,22,72);
+    const camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.1,100); camera.rotation.order='YXZ';
+    const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap; renderer.outputColorSpace=T.SRGBColorSpace; document.body.prepend(renderer.domElement); renderer.domElement.setAttribute('aria-label','3D Jabberwock game world');
+    const clock=new T.Clock(), world=new T.Group(); scene.add(world);
+    const hemi=new T.HemisphereLight(0xcce7d1,0x122636,2.2), sun=new T.DirectionalLight(0xffdf9c,3.4); sun.position.set(-14,24,18); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(hemi,sun);
+    const palette={wabe:0x75ae86,mint:0xb9d6a5,wood:0x192e35,deep:0x091820,root:0x273f3e,gold:0xf0b65d,flame:0xff633c,ink:0x11252a,red:0x7a3944,wing:0x162b35};
+    const material=(color,opts={})=>new T.MeshStandardMaterial({color,roughness:.78,flatShading:true,...opts});
+    const wabeMat=material(palette.wabe), pathMat=material(0xb7a987), woodMat=material(palette.wood), rootMat=material(palette.root), goldMat=material(palette.gold,{metalness:.35,roughness:.35}), flameMat=material(palette.flame,{emissive:palette.flame,emissiveIntensity:2.7}), darkMat=material(palette.ink), mintMat=material(palette.mint), redMat=material(palette.red), wingMat=material(palette.wing);
+    const mesh=(geo,mat,x=0,y=0,z=0,parent=world)=>{const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o};
+    const plane=mesh(new T.PlaneGeometry(76,90),wabeMat,0,0,-18); plane.rotation.x=-Math.PI/2;
+    const path=mesh(new T.PlaneGeometry(7,58),pathMat,0,.015,2); path.rotation.x=-Math.PI/2; path.rotation.z=.02;
+    function makeTree(x,z,s=1,ancient=false){const g=new T.Group();g.position.set(x,0,z);const trunk=mesh(new T.CylinderGeometry(.35*s,.8*s,5*s,8),ancient?goldMat:woodMat,0,2.5*s,0,g); trunk.rotation.z=(x%2)*.08; for(let i=0;i<(ancient?7:4);i++){const crown=mesh(new T.ConeGeometry((ancient?1.8:1.2)*s,2.8*s,7),ancient?mintMat:rootMat,(i%2-.5)*1.3*s,4.5*s+i*.55*s,(i-3)*.36*s,g); crown.rotation.z=(i%2-.5)*.14} if(ancient){for(let i=0;i<4;i++){const fruit=mesh(new T.SphereGeometry(.16,7,5),goldMat,(i%2-.5)*1.5*s,4.4*s+(i%2)*1.2*s,-.9*s,g); fruit.position.z=-.7*s}} world.add(g);return g}
+    for(let i=0;i<24;i++){const a=i/24*Math.PI*2,r=13+(i%4)*2.5;makeTree(Math.cos(a)*r,Math.sin(a)*r*.92,.55+(i%3)*.12)}
+    const tumtum=makeTree(0,-4.2,1.25,true);
+    const rootLines=[]; for(let i=0;i<12;i++){const x=(i%2?1:-1)*(1.4+(i%4)*.6),z=-9-(i%6)*4;const r=mesh(new T.CylinderGeometry(.13,.28,5,6),rootMat,x,.2,z);r.rotation.z=(i%2?-.65:.65);r.rotation.x=.12;rootLines.push(r)}
+    function makeTove(x,z,i){const g=new T.Group();g.position.set(x,.38,z);const body=mesh(new T.SphereGeometry(.45,8,6),mintMat,0,0,0,g);body.scale.set(1.5,.75,.75);const ring=mesh(new T.TorusGeometry(.38,.09,5,12),goldMat,0,.05,0,g);ring.rotation.x=Math.PI/2;const eye=mesh(new T.SphereGeometry(.06,5,4),darkMat,.3,.12,.32,g);g.userData={baseX:x,baseZ:z,phase:i*.8};world.add(g);return g}
+    function makeRath(x,z,i){const g=new T.Group();g.position.set(x,.28,z);mesh(new T.SphereGeometry(.34,7,5),redMat,0,0,0,g);for(let j=0;j<3;j++){const whisk=mesh(new T.ConeGeometry(.035,.5,5),goldMat,(j-1)*.2,.15,.2,g);whisk.rotation.x=.7;whisk.rotation.z=(j-1)*.4}g.userData={baseX:x,baseZ:z,phase:i*.6};world.add(g);return g}
+    const toves=[makeTove(-4,5,0),makeTove(4,1,1),makeTove(-5,-2,2),makeTove(5,-5,3)], raths=[makeRath(5,7,0),makeRath(-5,2,1),makeRath(4,-1,2)];
+    function makeBorogove(x,z){const g=new T.Group();g.position.set(x,.1,z);mesh(new T.CylinderGeometry(.16,.32,1.3,6),mintMat,0,.8,0,g);for(const side of[-1,1]){const leg=mesh(new T.CylinderGeometry(.06,.08,1.1,5),goldMat,side*.18,.12,0,g);leg.rotation.z=side*.2;const wing=mesh(new T.ConeGeometry(.22,.8,5),rootMat,side*.32,.85,0,g);wing.rotation.z=side*1.1}world.add(g);return g}makeBorogove(-2,4);makeBorogove(2,-1);
+    const player=new T.Group(); player.position.set(0,0,13); world.add(player);
+    const cloak=mesh(new T.ConeGeometry(.72,1.65,7),darkMat,0,.95,0,player); cloak.rotation.x=Math.PI; mesh(new T.SphereGeometry(.32,8,6),goldMat,0,1.95,0,player); mesh(new T.CylinderGeometry(.09,.12,.9,6),goldMat,.45,1.4,.08,player).rotation.z=-.7;
+    const sword=new T.Group(); sword.position.set(.58,1.05,.12); sword.rotation.z=-.55; mesh(new T.BoxGeometry(.11,1.8,.16),goldMat,0,.9,0,sword); mesh(new T.BoxGeometry(.3,.1,.12),goldMat,0,.12,0,sword); mesh(new T.CylinderGeometry(.07,.07,.35,6),darkMat,0,-.1,0,sword); player.add(sword); player.userData.sword=sword;
+    const boss=new T.Group(); boss.position.set(0,0,-23); world.add(boss);
+    const torso=mesh(new T.SphereGeometry(2.05,10,7),redMat,0,3.2,0,boss);torso.scale.set(1.05,1.3,.82); mesh(new T.SphereGeometry(1.5,10,7),redMat,0,5.9,.35,boss); mesh(new T.BoxGeometry(2.1,.7,1.6),darkMat,0,5.35,1.25,boss);
+    for(const side of[-1,1]){const horn=mesh(new T.ConeGeometry(.35,2.4,7),goldMat,side*.8,7.3,.2,boss);horn.rotation.z=side*-.35;const eye=mesh(new T.SphereGeometry(.22,8,6),flameMat,side*.53,6.15,1.48,boss);eye.userData.flame=true;const arm=mesh(new T.CylinderGeometry(.22,.34,3.8,7),redMat,side*2.05,3.7,.1,boss);arm.rotation.z=side*.35;for(let c=0;c<3;c++){const claw=mesh(new T.ConeGeometry(.12,.9,6),goldMat,side*(2.28+c*.2),1.95,1.15+c*.13,boss);claw.rotation.x=.45;claw.rotation.z=side*.18}const wing=mesh(new T.ConeGeometry(1.4,4.8,5),wingMat,side*2.05,5,0,boss);wing.rotation.z=side*(1.12);wing.rotation.x=side*.12}
+    const tail=mesh(new T.ConeGeometry(.32,4.4,7),redMat,0,2,-1.5,boss);tail.rotation.x=-1.25; for(let i=0;i<3;i++){const flame=mesh(new T.SphereGeometry(.16-i*.03,7,5),flameMat,0,7.2+i*.2,1.35,boss);flame.position.x=(i%2-.5)*.3;}
+    const effects=new T.Group();scene.add(effects);let slashArc=null, sparks=[];
+    const state={started:false,encounter:false,victory:false,health:3,bossHealth:3,yaw:0,pitch:.18,invuln:0,attackCooldown:0,bossAttack:1.2,shake:0,zone:'THE WABE'};
+    const keys={}; addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.code==='Space')strike()}); addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+    let drag=false,lastX=0,lastY=0; renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId)}); renderer.domElement.addEventListener('pointerup',e=>{drag=false;renderer.domElement.releasePointerCapture?.(e.pointerId)}); renderer.domElement.addEventListener('pointermove',e=>{if(!drag||!state.started)return;state.yaw-=(e.clientX-lastX)*.004;state.pitch=Math.max(-.25,Math.min(.55,state.pitch-(e.clientY-lastY)*.002));lastX=e.clientX;lastY=e.clientY});
+    const show=(id)=>$(id).hidden=false, hide=(id)=>$(id).hidden=true;
+    function note(text){const el=$('screenNote');el.textContent=text;el.classList.add('show');clearTimeout(note.timer);note.timer=setTimeout(()=>el.classList.remove('show'),1700)}
+    function setZone(name){if(state.zone===name)return;state.zone=name;$('zone').textContent=name;if(name==='TULGEY WOOD'){scene.background.set(0x10232b);scene.fog.color.set(0x10232b);hemi.color.set(0x23474b);sun.color.set(0x46616b);sun.intensity=1.5;note('The tulgey wood breathes. Eyes of flame ahead.')}else if(name==='THE WABE'){scene.background.set(0x9bc8bd);scene.fog.color.set(0x9bc8bd);hemi.color.set(0xcce7d1);sun.color.set(0xffdf9c);sun.intensity=3.4}}
+    function updateHud(){$('vitality').textContent=String(state.health).padStart(2,'0');$('vitalityMeter').style.width=(state.health/3*100)+'%';$('bossHealth').textContent=String(Math.max(0,state.bossHealth)).padStart(2,'0');$('bossReadout').style.opacity=state.encounter&&!state.victory?'1':'.5'}
+    function createSlash(){const mat=new T.MeshBasicMaterial({color:0xffd889,transparent:true,opacity:.95,side:T.DoubleSide});slashArc=new T.Mesh(new T.TorusGeometry(2.3,.07,5,26,Math.PI*1.22),mat);slashArc.rotation.set(Math.PI/2,0,.15);slashArc.position.set(0,1.45,-1.1);player.add(slashArc);setTimeout(()=>{if(slashArc){player.remove(slashArc);slashArc.geometry.dispose();slashArc.material.dispose();slashArc=null}},reduced?80:280)}
+    function createSparks(){if(reduced)return;for(let i=0;i<12;i++){const s=mesh(new T.SphereGeometry(.08,5,4),goldMat,boss.position.x,boss.position.y+3,boss.position.z,effects);s.userData={life:.6,velocity:new T.Vector3((Math.random()-.5)*5,Math.random()*4+1,(Math.random()-.5)*5)};sparks.push(s)}}
+    function strike(){if(!state.started||!state.encounter||state.victory||state.attackCooldown>0)return;state.attackCooldown=.55;createSlash();player.userData.sword.rotation.z=-1.2;setTimeout(()=>player.userData.sword.rotation.z=-.55,reduced?70:260);const dx=player.position.x-boss.position.x,dz=player.position.z-boss.position.z,dist=Math.hypot(dx,dz);if(dist<7){state.bossHealth--;createSparks();flash('hit');boss.scale.set(1.25,.8,1.25);setTimeout(()=>boss.scale.set(1,1,1),reduced?60:180);if(state.bossHealth<=0){state.victory=true;state.encounter=false;boss.visible=false;state.zone='FRABJOUS DAY';$('zone').textContent=state.zone;scene.background.set(0xe8bf73);scene.fog.color.set(0xe8bf73);sun.color.set(0xfff3bb);sun.intensity=5;note('SNICKER-SNACK! The Jabberwock falls.');setTimeout(()=>show('victory'),reduced?120:700)}}else note('The blade sings at empty air. Close the distance.');updateHud()}
+    function flash(kind){const el=$('flash');el.classList.add('on');if(kind==='hit')el.style.background='rgba(255,222,137,.18)';else el.style.background='rgba(239,107,84,.3)';setTimeout(()=>el.classList.remove('on'),reduced?50:150)}
+    function hurt(){if(state.invuln>0||state.victory)return;state.invuln=1.2;state.health--;flash('hurt');state.shake=reduced?0:.22;note('The claws catch. Keep moving.');updateHud();if(state.health<=0){state.started=false;state.encounter=false;show('defeat')}}
+    function reset(){location.reload()}
+    $('begin').onclick=()=>{state.started=true;hide('intro');note('Find the Tumtum tree. The path darkens beyond it.');renderer.domElement.focus?.()}; $('enterWood').onclick=()=>{hide('warning');state.started=true;state.encounter=true;player.position.set(0,0,-10);note('The Jabberwock burbles. Strike when you are close.');updateHud()}; $('again').onclick=reset; $('retry').onclick=reset;
+    function move(dt){if(!state.started||state.victory)return;const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),strafe=(keys.d?1:0)-(keys.a?1:0),turn=(keys.arrowright?1:0)-(keys.arrowleft?1:0);state.yaw+=turn*dt*1.9;const mag=Math.hypot(forward,strafe)||1;if(forward||strafe){const speed=state.encounter?3.5:4.4;player.position.x+=(Math.sin(state.yaw)*forward+Math.cos(state.yaw)*strafe)/mag*dt*speed;player.position.z+=(Math.cos(state.yaw)*forward-Math.sin(state.yaw)*strafe)/mag*dt*speed;player.rotation.y=state.yaw;}
+      player.position.x=Math.max(-9,Math.min(9,player.position.x));player.position.z=Math.max(-31,Math.min(16,player.position.z));if(!state.encounter&&player.position.z<-8){state.started=false;show('warning');setZone('TULGEY WOOD')}else if(!state.encounter&&player.position.z>-8)setZone('THE WABE');
+    }
+    function updateBoss(dt,now){if(!state.encounter||state.victory)return;const dx=player.position.x-boss.position.x,dz=player.position.z-boss.position.z,dist=Math.hypot(dx,dz);boss.lookAt(player.position.x,3.5,player.position.z);boss.rotation.x=0;boss.rotation.z=0;if(dist>4.2){boss.position.x+=(dx/dist)*dt*.9;boss.position.z+=(dz/dist)*dt*.9}else{state.bossAttack-=dt;if(state.bossAttack<=0){state.bossAttack=2.1;boss.position.x+=(dx/dist)*.8;boss.position.z+=(dz/dist)*.8;if(dist<4.8)hurt()}}if(!reduced){boss.position.y=Math.sin(now*.002)*.12;boss.rotation.y+=Math.sin(now*.0013)*.025}}
+    function updateEffects(dt){for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.userData.life-=dt;s.position.addScaledVector(s.userData.velocity,dt);s.userData.velocity.y-=8*dt;s.material.opacity=Math.max(0,s.userData.life/.6);if(s.userData.life<=0){effects.remove(s);s.geometry.dispose();s.material.dispose();sparks.splice(i,1)}}}
+    function animateAmbient(now){if(reduced)return;const t=now*.001;[...toves,...raths].forEach(c=>{c.position.y+=Math.sin(t*2+c.userData.phase)*.0007;c.rotation.y=Math.sin(t+c.userData.phase)*.4;c.position.x=c.userData.baseX+Math.sin(t*.55+c.userData.phase)*.18;c.position.z=c.userData.baseZ+Math.cos(t*.6+c.userData.phase)*.18});boss.children.forEach(c=>{if(c.userData.flame)c.scale.setScalar(1+Math.sin(t*8+c.position.x)*.18)})}
+    let fpsFrames=0,fpsTime=performance.now(); function loop(now){const dt=Math.min(clock.getDelta(),.05);fpsFrames++;if(now-fpsTime>1000){$('fps').textContent=fpsFrames;fpsFrames=0;fpsTime=now}state.attackCooldown=Math.max(0,state.attackCooldown-dt);state.invuln=Math.max(0,state.invuln-dt);move(dt);updateBoss(dt,now);updateEffects(dt);animateAmbient(now);const behind=new T.Vector3(Math.sin(state.yaw)*4.8,2.9,Math.cos(state.yaw)*4.8);const target=new T.Vector3(player.position.x+behind.x,player.position.y+behind.y,player.position.z+behind.z);if(state.shake>0){state.shake=Math.max(0,state.shake-dt);target.x+=(Math.random()-.5)*state.shake;target.y+=(Math.random()-.5)*state.shake}camera.position.lerp(target,.12);camera.lookAt(player.position.x,1.2,player.position.z-3);renderer.render(scene,camera);requestAnimationFrame(loop)}
+    updateHud();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))});requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

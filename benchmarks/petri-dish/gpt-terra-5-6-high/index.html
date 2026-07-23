@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Petri / An emergent ecosystem</title>
+  <style>
+    :root{--ink:#071210;--panel:rgba(11,27,24,.78);--line:rgba(188,219,203,.14);--muted:#91a99f;--text:#e8f1ed;--prey:#8cffad;--pred:#ff8068}
+    *{box-sizing:border-box} body{margin:0;overflow:hidden;background:var(--ink);color:var(--text);font:12px/1.35 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em}
+    #world{display:block;width:100vw;height:100vh;cursor:crosshair}.readout{position:fixed;z-index:2;pointer-events:none;text-shadow:0 1px 14px #000}.kicker{color:#96afa4;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}.hud{left:28px;top:24px}.hud h1{font-size:14px;letter-spacing:.02em;margin:3px 0 0;font-weight:540}.hud h1 span{color:#7e978c;font-weight:400}.fps{right:28px;bottom:24px;text-align:right;color:#afc2b9;font-variant-numeric:tabular-nums}.fps b{color:#f1f7f3;font-size:17px;font-weight:600}.population{left:28px;bottom:24px;font-variant-numeric:tabular-nums;font-size:13px;color:#dce9e3}.population i{display:inline-block;width:7px;height:7px;border-radius:100%;margin:0 5px 1px 0;background:var(--prey);box-shadow:0 0 10px var(--prey)}.population i.pred{background:var(--pred);box-shadow:0 0 10px var(--pred);margin-left:12px}
+    .panel{position:fixed;z-index:3;right:28px;top:24px;width:250px;padding:18px;background:linear-gradient(145deg,rgba(23,46,40,.9),rgba(7,19,17,.86));border:1px solid var(--line);border-radius:17px;box-shadow:0 20px 55px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.035);backdrop-filter:blur(18px)}
+    .panel header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}.panel h2{font-size:15px;font-weight:600;margin:2px 0 0}.status{font-variant-numeric:tabular-nums;font-size:10px;color:#9ec8a9;padding:4px 6px;border:1px solid rgba(138,219,162,.25);border-radius:999px}.status.paused{color:#f5bb8c;border-color:rgba(255,183,125,.32)}
+    button{appearance:none;width:100%;border:1px solid rgba(193,222,207,.15);border-radius:10px;background:rgba(238,255,246,.045);color:var(--text);padding:10px 11px;margin:0 0 7px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font:inherit;letter-spacing:.015em;transition:background .16s,border-color .16s,transform .16s}button:hover{background:rgba(204,255,224,.1);border-color:rgba(181,244,201,.32)}button:active{transform:translateY(1px)}button:focus-visible,input:focus-visible{outline:2px solid #b4f5c7;outline-offset:3px}.count-badge{font-size:10px;color:#98afa5;font-variant-numeric:tabular-nums}.rule{height:1px;background:var(--line);margin:10px 0 14px}.speed-row{display:flex;align-items:baseline;justify-content:space-between;color:#cbdad3;margin-bottom:8px}.speed-row small{color:var(--muted)}input[type=range]{width:100%;accent-color:#b5eec4;cursor:pointer}.reset{justify-content:center;border-color:rgba(255,164,148,.2);color:#ffb0a1;margin-top:12px}.hint{margin:12px 0 0;color:#789087;font-size:10px;line-height:1.55}.hint kbd{font:inherit;padding:1px 4px;border:1px solid rgba(171,201,187,.2);border-radius:3px;color:#b7c8c0}
+    @media (max-width:720px){.panel{right:14px;top:14px;width:220px;padding:14px}.hud{left:16px;top:16px}.population{left:16px;bottom:16px}.fps{right:16px;bottom:16px}.hud h1{font-size:12px}.panel h2{font-size:13px}.hint{display:none}}
+    @media (prefers-reduced-motion:reduce){button{transition:none}}
+  </style>
+</head>
+<body>
+  <canvas id="world" role="img" aria-label="An active petri dish ecosystem with prey, predators, food, and a live population chart"></canvas>
+  <div class="readout hud"><div class="kicker">Field study / 07</div><h1>Petri <span>— emergent life</span></h1></div>
+  <div class="readout population" id="population" aria-live="polite"><i></i>Prey: 0 <i class="pred"></i>Predators: 0</div>
+  <div class="readout fps"><b id="fps">60</b><br><span class="kicker">frames / sec</span></div>
+  <aside class="panel" aria-label="Ecosystem controls">
+    <header><div><div class="kicker">Control surface</div><h2>Population controls</h2></div><span class="status" id="status">LIVE</span></header>
+    <button id="addPrey" type="button"><span>Add 10 prey</span><span class="count-badge" id="preyButtonCount">0 live</span></button>
+    <button id="addPredator" type="button"><span>Add 3 predators</span><span class="count-badge" id="predButtonCount">0 live</span></button>
+    <button id="pause" type="button"><span id="pauseLabel">Pause ecosystem</span><span aria-hidden="true">⌘</span></button>
+    <div class="rule"></div>
+    <label class="speed-row" for="speed"><span>Simulation speed</span><small id="speedValue">1.00×</small></label>
+    <input id="speed" type="range" min="0.25" max="4" value="1" step="0.25" aria-describedby="speedValue">
+    <button class="reset" id="reset" type="button">Reset field study</button>
+    <p class="hint"><kbd>Space</kbd> pause / resume &nbsp; <kbd>R</kbd> reset<br>Food enters around the dish edge.</p>
+  </aside>
+  <script>
+  (() => {
+    'use strict';
+    const canvas = document.querySelector('#world'); let ctx = canvas.getContext('2d', { alpha:false });
+    const $ = s => document.querySelector(s), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const state = { prey:[], predators:[], food:[], history:[], paused:false, speed: reduce ? .5 : 1, simTime:0, last:performance.now(), frames:0, fpsFrames:0, fpsTick:0, chartTick:0, chartPaintAt:0, W:0,H:0,cx:0,cy:0,r:0,dpr:1, texture:null, chartSurface:null };
+    const rand = (a,b) => a + Math.random() * (b-a), clamp = (n,a,b) => Math.max(a,Math.min(b,n));
+    function resize(){
+      state.dpr=Math.min(devicePixelRatio||1,2); state.W=innerWidth; state.H=innerHeight;
+      canvas.width=state.W*state.dpr; canvas.height=state.H*state.dpr; ctx.setTransform(state.dpr,0,0,state.dpr,0,0); state.chartSurface=document.createElement('canvas'); state.chartSurface.width=canvas.width; state.chartSurface.height=canvas.height; state.chartPaintAt=0;
+      const reserved=innerWidth>720?290:236, space=Math.max(260,state.W-reserved);
+      state.r=Math.max(118,Math.min(state.H*.405,space*.44)); state.cx=Math.max(state.r+26,space*.5); state.cy=state.H*.52;
+      makeTexture(); state.prey.forEach(keepInDish); state.predators.forEach(keepInDish); state.food.forEach(keepInDish);
+    }
+    function makeTexture(){
+      const t=document.createElement('canvas'); t.width=t.height=360; const p=t.getContext('2d');
+      const g=p.createRadialGradient(180,165,8,180,180,220); g.addColorStop(0,'#27493d');g.addColorStop(.65,'#18352d');g.addColorStop(1,'#10251f');p.fillStyle=g;p.fillRect(0,0,360,360);
+      for(let i=0;i<1400;i++){const x=Math.random()*360,y=Math.random()*360,a=Math.random()*.055;p.fillStyle=`rgba(215,255,230,${a})`;p.fillRect(x,y,Math.random()*1.4,.7)}
+      for(let i=0;i<45;i++){p.fillStyle='rgba(5,18,15,.035)';p.beginPath();p.arc(rand(0,360),rand(0,360),rand(6,28),0,Math.PI*2);p.fill()} state.texture=t;
+    }
+    function positionAtEdge(inset=15){const a=rand(0,Math.PI*2),d=state.r-inset;return {x:state.cx+Math.cos(a)*d,y:state.cy+Math.sin(a)*d};}
+    function randomInside(){const a=rand(0,Math.PI*2),d=Math.sqrt(Math.random())*state.r*.76;return {x:state.cx+Math.cos(a)*d,y:state.cy+Math.sin(a)*d};}
+    function keepInDish(a){let dx=a.x-state.cx,dy=a.y-state.cy,d=Math.hypot(dx,dy)||1,limit=state.r-(a.r||2)-4;if(d>limit){const nx=dx/d,ny=dy/d;a.x=state.cx+nx*limit;a.y=state.cy+ny*limit;const outward=a.vx*nx+a.vy*ny;if(outward>0){a.vx-=outward*1.7*nx;a.vy-=outward*1.7*ny}}}
+    function spawnPrey(count, origin){for(let i=0;i<count;i++){const p=origin||randomInside();state.prey.push({x:p.x+rand(-12,12),y:p.y+rand(-12,12),vx:rand(-18,18),vy:rand(-18,18),r:2.55,energy:rand(48,70),age:0,turn:rand(0,Math.PI*2),trail:[]});}}
+    function spawnPredator(count,origin){for(let i=0;i<count;i++){const p=origin||randomInside();state.predators.push({x:p.x+rand(-15,15),y:p.y+rand(-15,15),vx:rand(-12,12),vy:rand(-12,12),r:6.2,energy:rand(92,132),age:0,turn:rand(0,Math.PI*2),trail:[]});}}
+    function addFood(count=1){for(let i=0;i<count;i++){const p=positionAtEdge(rand(10,28));state.food.push({x:p.x,y:p.y,r:1.25,life:rand(20,42),pulse:rand(0,Math.PI*2)});}}
+    function reset(){state.prey.length=0;state.predators.length=0;state.food.length=0;state.history.length=0;state.simTime=0;spawnPrey(30);spawnPredator(5);addFood(110);sampleHistory(true);updateUI();}
+    function steer(a, tx, ty, weight, maxForce){const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy)||1;let sx=dx/d*weight-a.vx*.018,sy=dy/d*weight-a.vy*.018;const m=Math.hypot(sx,sy);if(m>maxForce){sx*=maxForce/m;sy*=maxForce/m}a.vx+=sx;a.vy+=sy;}
+    function nearest(a, list, maxDist){let best=null,bestD=maxDist*maxDist;for(let i=0;i<list.length;i++){const b=list[i],dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;if(d<bestD){best=b;bestD=d;}}return best?{item:best,d:Math.sqrt(bestD)}:null;}
+    function trail(a){a.trail.push({x:a.x,y:a.y});if(a.trail.length>7)a.trail.shift();}
+    function updatePrey(a,dt,i){
+      a.age+=dt;a.energy-=dt*1.6;a.turn+=dt*(.65+Math.sin(a.age*.07)*.17);let sx=0,sy=0,n=0,sepX=0,sepY=0;
+      for(let j=0;j<state.prey.length;j++){if(j===i)continue;const b=state.prey[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2<5100){const d=Math.sqrt(d2)||1;if(d<72){sx+=b.vx;sy+=b.vy;n++;}if(d<19){sepX-=dx/d*(19-d);sepY-=dy/d*(19-d)}}}
+      if(n){a.vx+=(sx/n-a.vx)*.017;a.vy+=(sy/n-a.vy)*.017;a.vx+=sepX*.04;a.vy+=sepY*.04}
+      const danger=nearest(a,state.predators,78);if(danger){steer(a,a.x-(danger.item.x-a.x)*2.2,a.y-(danger.item.y-a.y)*2.2,44,.9)}else{const meal=nearest(a,state.food,145);if(meal)steer(a,meal.item.x,meal.item.y,34,.62);else{a.vx+=Math.cos(a.turn)*.23;a.vy+=Math.sin(a.turn)*.23}}
+      const max=58, v=Math.hypot(a.vx,a.vy);if(v>max){a.vx*=max/v;a.vy*=max/v}a.x+=a.vx*dt;a.y+=a.vy*dt;a.vx*=.987;a.vy*=.987;keepInDish(a);trail(a);
+      const food=nearest(a,state.food,7);if(food){a.energy+=20;state.food.splice(state.food.indexOf(food.item),1)}
+      if(a.energy>112&&state.prey.length<250){a.energy*=.54;spawnPrey(1,{x:a.x,y:a.y})}
+    }
+    function updatePredator(a,dt){
+      a.age+=dt;a.energy-=dt*2.15;a.turn+=dt*.31;const target=nearest(a,state.prey,210);if(target){steer(a,target.item.x,target.item.y,38,.72)}else{a.vx+=Math.cos(a.turn)*.16;a.vy+=Math.sin(a.turn)*.16}
+      const max=39,v=Math.hypot(a.vx,a.vy);if(v>max){a.vx*=max/v;a.vy*=max/v}a.x+=a.vx*dt;a.y+=a.vy*dt;a.vx*=.989;a.vy*=.989;keepInDish(a);trail(a);
+      const meal=nearest(a,state.prey,a.r+4);if(meal){state.prey.splice(state.prey.indexOf(meal.item),1);a.energy+=52}
+      if(a.energy>225&&state.predators.length<35){a.energy*=.56;spawnPredator(1,{x:a.x,y:a.y})}
+    }
+    function update(dt){
+      const scaled=dt*state.speed;state.simTime+=scaled;
+      if(Math.random()<scaled*4.3&&state.food.length<165)addFood(Math.random()<.18?2:1);
+      for(let i=state.food.length-1;i>=0;i--){const f=state.food[i];f.life-=scaled;f.pulse+=scaled*3;if(f.life<0)state.food.splice(i,1)}
+      for(let i=state.prey.length-1;i>=0;i--){const a=state.prey[i];updatePrey(a,scaled,i);if(a.energy<=0||a.age>80)state.prey.splice(i,1)}
+      for(let i=state.predators.length-1;i>=0;i--){const a=state.predators[i];updatePredator(a,scaled);if(a.energy<=0||a.age>115)state.predators.splice(i,1)}
+      if(!state.prey.length)spawnPrey(8); if(!state.predators.length&&state.simTime>8)spawnPredator(2);
+      state.chartTick+=scaled;if(state.chartTick>=.25){sampleHistory();state.chartTick=0}
+    }
+    function sampleHistory(force=false){if(force||!state.history.length||state.simTime-state.history.at(-1).t>=.24){state.history.push({t:state.simTime,prey:state.prey.length,pred:state.predators.length});while(state.history.length&&state.history[0].t<state.simTime-60)state.history.shift()}}
+    function circle(x,y,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+    function drawBackdrop(){const g=ctx.createRadialGradient(state.cx,state.cy,state.r*.1,state.cx,state.cy,Math.max(state.W,state.H)*.75);g.addColorStop(0,'#0f2721');g.addColorStop(.65,'#081613');g.addColorStop(1,'#050b0a');ctx.fillStyle=g;ctx.fillRect(0,0,state.W,state.H);ctx.save();ctx.strokeStyle='rgba(173,218,195,.035)';ctx.lineWidth=1;for(let x=0;x<state.W;x+=38){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,state.H);ctx.stroke()}for(let y=0;y<state.H;y+=38){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(state.W,y);ctx.stroke()}ctx.restore()}
+    function drawDish(){const {cx,cy,r}=state;ctx.save();ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=42;ctx.shadowOffsetY=22;circle(cx,cy,r,'#112a23');ctx.restore();ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();ctx.globalAlpha=.88;ctx.drawImage(state.texture,cx-r,cy-r,r*2,r*2);const wash=ctx.createRadialGradient(cx-r*.22,cy-r*.3,r*.08,cx,cy,r);wash.addColorStop(0,'rgba(204,255,227,.12)');wash.addColorStop(.56,'rgba(113,188,147,.025)');wash.addColorStop(1,'rgba(2,11,9,.21)');ctx.fillStyle=wash;ctx.fillRect(cx-r,cy-r,r*2,r*2);ctx.restore();ctx.save();ctx.strokeStyle='rgba(210,246,227,.42)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,r+.5,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='rgba(160,238,190,.12)';ctx.lineWidth=6;ctx.beginPath();ctx.arc(cx,cy,r+5,Math.PI*.65,Math.PI*1.72);ctx.stroke();ctx.restore()}
+    function drawTrail(a,color){if(a.trail.length<2)return;ctx.save();ctx.lineCap='round';for(let i=1;i<a.trail.length;i++){ctx.globalAlpha=i/a.trail.length*.12;ctx.strokeStyle=color;ctx.lineWidth=a.r*(i/a.trail.length);ctx.beginPath();ctx.moveTo(a.trail[i-1].x,a.trail[i-1].y);ctx.lineTo(a.trail[i].x,a.trail[i].y);ctx.stroke()}ctx.restore()}
+    function drawAgents(){ctx.save();ctx.beginPath();ctx.arc(state.cx,state.cy,state.r-1,0,Math.PI*2);ctx.clip();for(const f of state.food){ctx.globalAlpha=.38+Math.sin(f.pulse)*.15;circle(f.x,f.y,f.r,'#eef8ee')}ctx.globalAlpha=1;for(const a of state.prey){drawTrail(a,'#8cffad');ctx.shadowColor='rgba(111,255,164,.42)';ctx.shadowBlur=9;circle(a.x,a.y,a.r,'#8ceba8');ctx.shadowBlur=0;circle(a.x-a.r*.25,a.y-a.r*.3,a.r*.28,'rgba(237,255,241,.75)')}for(const a of state.predators){drawTrail(a,'#ff8068');ctx.shadowColor='rgba(255,113,82,.42)';ctx.shadowBlur=13;circle(a.x,a.y,a.r,'#ec7762');ctx.shadowBlur=0;circle(a.x-a.r*.25,a.y-a.r*.29,a.r*.25,'rgba(255,233,219,.82)')}ctx.restore()}
+    function drawChart(){
+      const shouldPaint=!reduce||performance.now()-state.chartPaintAt>=500;
+      if(!shouldPaint){ctx.drawImage(state.chartSurface,0,0,state.W,state.H);return} state.chartPaintAt=performance.now();
+      const main=ctx;ctx=state.chartSurface.getContext('2d');ctx.setTransform(state.dpr,0,0,state.dpr,0,0);ctx.clearRect(0,0,state.W,state.H);
+      const panelLeft=state.W>720?state.W-278:state.W-232, w=state.W>720?224:192,h=136,x=Math.max(12,panelLeft-w-20),y=25;
+      ctx.save();ctx.fillStyle='rgba(5,15,13,.78)';ctx.strokeStyle='rgba(185,223,202,.16)';ctx.lineWidth=1;roundRect(x,y,w,h,12);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#9cb4a9';ctx.font='600 9px ui-sans-serif,system-ui';ctx.letterSpacing='';ctx.fillText('POPULATION  /  LAST 60 SECONDS',x+12,y+18);ctx.font='10px ui-monospace,monospace';ctx.fillStyle='rgba(164,193,177,.66)';ctx.fillText('now',x+w-29,y+18);
+      const px=x+13,py=y+31,pw=w-26,ph=h-48;ctx.strokeStyle='rgba(164,205,183,.1)';for(let i=0;i<4;i++){const gy=py+i*ph/3;ctx.beginPath();ctx.moveTo(px,gy);ctx.lineTo(px+pw,gy);ctx.stroke()}
+      const now=state.simTime, data=state.history,maxPrey=Math.max(35,...data.map(d=>d.prey)),maxPred=Math.max(7,...data.map(d=>d.pred));
+      const line=(key,max,color)=>{if(data.length<2)return;ctx.beginPath();let started=false;for(const d of data){const xx=px+clamp((d.t-(now-60))/60,0,1)*pw, yy=py+ph-clamp(d[key]/max,0,1)*ph;if(!started){ctx.moveTo(xx,yy);started=true}else ctx.lineTo(xx,yy)}ctx.strokeStyle=color;ctx.lineWidth=1.8;ctx.lineJoin='round';ctx.lineCap='round';ctx.shadowColor=color;ctx.shadowBlur=6;ctx.stroke();ctx.shadowBlur=0;};line('prey',maxPrey,'#8cffad');line('pred',maxPred,'#ff8068');
+      ctx.font='9px ui-monospace,monospace';ctx.fillStyle='#8cffad';ctx.fillText(String(maxPrey),px,py-4);ctx.fillStyle='#ff8068';ctx.textAlign='right';ctx.fillText(String(maxPred),px+pw,py-4);ctx.textAlign='left';ctx.fillStyle='rgba(170,197,184,.58)';ctx.fillText('−60s',px,py+ph+13);ctx.textAlign='right';ctx.fillText('0s',px+pw,py+ph+13);ctx.restore();ctx=main;ctx.drawImage(state.chartSurface,0,0,state.W,state.H);
+    }
+    function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+    function draw(){drawBackdrop();drawDish();drawAgents();drawChart()}
+    function updateUI(){const p=state.prey.length,d=state.predators.length;$('#population').innerHTML=`<i></i>Prey: ${p} <i class="pred"></i>Predators: ${d}`;$('#preyButtonCount').textContent=`${p} live`;$('#predButtonCount').textContent=`${d} live`;}
+    function loop(now){const dt=Math.min(.05,(now-state.last)/1000||.016);state.last=now;if(!state.paused)update(dt);draw();state.frames++;state.fpsFrames++;state.fpsTick+=dt;if(state.fpsTick>=1){$('#fps').textContent=state.fpsFrames;state.fpsFrames=0;state.fpsTick=0}updateUI();requestAnimationFrame(loop)}
+    $('#addPrey').addEventListener('click',()=>spawnPrey(10));$('#addPredator').addEventListener('click',()=>spawnPredator(3));$('#pause').addEventListener('click',togglePause);$('#reset').addEventListener('click',reset);$('#speed').addEventListener('input',e=>{state.speed=+e.target.value;$('#speedValue').textContent=`${state.speed.toFixed(2)}×`});
+    function togglePause(){state.paused=!state.paused;$('#pauseLabel').textContent=state.paused?'Resume ecosystem':'Pause ecosystem';$('#status').textContent=state.paused?'PAUSED':'LIVE';$('#status').classList.toggle('paused',state.paused)}
+    addEventListener('keydown',e=>{if((e.code==='Space'||e.key===' ')&&e.target.tagName!=='INPUT'){e.preventDefault();togglePause()}if(e.key.toLowerCase()==='r'&&e.target.tagName!=='INPUT')reset()});addEventListener('resize',resize,{passive:true});
+    resize();reset();$('#speed').value=state.speed;$('#speedValue').textContent=`${state.speed.toFixed(2)}×`;requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>

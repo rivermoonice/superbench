@@ -1,0 +1,24 @@
+{
+  "benchmark": "office-life",
+  "model": {
+    "name": "Kimi K3",
+    "provider": "Moonshot AI",
+    "version": "3"
+  },
+  "run": {
+    "id": "2026-07-16-kimik3-01",
+    "date": "2026-07-16"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 2,
+    "bytes": 52842
+  },
+  "warnings": [
+    "The printer starts the day broken so Riley's 'Fix printer' task gates Jordan's 'File paperwork' (an interpretation of the spec's printer queue note); Riley repairs it every morning.",
+    "Alex's standup 'team' prerequisite is waived after ~45 blocked sim-minutes if no teammate can ever come (e.g. Casey already shadowed an earlier meeting), so the queue can never deadlock; the normal path always waits for a real teammate.",
+    "Eating uses the 'talk' animation state since the spec's animation vocabulary has no dedicated 'eat' state.",
+    "Space is captured globally for pause (with preventDefault), so a focused button activates via Enter/click rather than Space."
+  ]
+}

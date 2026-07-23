@@ -1,0 +1,20 @@
+{
+  "benchmark": "02-office-life",
+  "model": {
+    "name": "Cursor Assistant",
+    "provider": "Cursor",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-09-002",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 2, "bytes": 40298 },
+  "warnings": [
+    "Walking animations disabled when prefers-reduced-motion is active",
+    "Characters teleported instead of walking in reduced motion mode",
+    "Day loops after reaching 5 PM"
+  ]
+}

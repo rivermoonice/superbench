@@ -1,0 +1,25 @@
+{
+  "benchmark": "jabberwock",
+  "model": {
+    "name": "Grok 4.5",
+    "provider": "xAI",
+    "version": "4.5"
+  },
+  "run": {
+    "id": "2026-07-09-22d4",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"
+  ],
+  "size": {
+    "files": 6,
+    "bytes": 31851
+  },
+  "warnings": [
+    "Uses Three.js r160 from CDN (listed in externalAssets).",
+    "Combat is melee range with charge meter; no separate health HUD for player.",
+    "Font uses local Palatino/Georgia stack via CSS local() sources."
+  ]
+}

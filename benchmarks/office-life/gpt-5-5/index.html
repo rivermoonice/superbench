@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The 9-to-5 — Office Life Simulator</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #2c2c2c;
+            color: #333;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(44, 44, 44, 0.95);
+            color: #f5f5f5;
+            padding: 15px 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            z-index: 100;
+        }
+
+        #hud div { margin: 5px 0; }
+        #hud span { color: #4ecdc4; font-weight: bold; }
+
+        #clock {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(44, 44, 44, 0.95);
+            color: #f5f5f5;
+            padding: 10px 25px;
+            border-radius: 25px;
+            font-size: 24px;
+            font-weight: bold;
+            z-index: 100;
+        }
+
+        #svg-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        #bottom-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover { transform: translateY(-2px); }
+        .btn:active { transform: translateY(0); }
+
+        .btn-emergency {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-lunch {
+            background: #27ae60;
+            color: white;
+        }
+
+        .btn-pause {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-reset {
+            background: #9b59b6;
+            color: white;
+        }
+
+        #legend {
+            position: absolute;
+            bottom: 80px;
+            right: 20px;
+            background: rgba(44, 44, 44, 0.9);
+            color: #ccc;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 12px;
+        }
+
+        #legend span { margin-right: 15px; }
+        .key { color: #4ecdc4; }
+
+        @media (prefers-reduced-motion: reduce) {
+            * { animation: none !important; transition: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="clock">9:00 AM</div>
+
+        <div id="hud">
+            <div>FPS: <span id="fps">60</span></div>
+            <div>Tasks Done: <span id="tasks-done">0</span></div>
+            <div>Status: <span id="status">Working</span></div>
+        </div>
+
+        <div id="svg-container">
+            <svg id="office" width="100%" height="100%" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
+                <defs>
+                    <!-- Character Accent Colors -->
+                    <linearGradient id="alex-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#3498db"/>
+                        <stop offset="100%" style="stop-color:#2980b9"/>
+                    </linearGradient>
+                    <linearGradient id="sam-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#2ecc71"/>
+                        <stop offset="100%" style="stop-color:#27ae60"/>
+                    </linearGradient>
+                    <linearGradient id="jordan-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#f39c12"/>
+                        <stop offset="100%" style="stop-color:#d68910"/>
+                    </linearGradient>
+                    <linearGradient id="riley-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#e67e22"/>
+                        <stop offset="100%" style="stop-color:#d35400"/>
+                    </linearGradient>
+                    <linearGradient id="casey-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#f1c40f"/>
+                        <stop offset="100%" style="stop-color:#d4ac0d"/>
+                    </linearGradient>
+                </defs>
+
+                <!-- Office Background -->
+                <rect x="50" y="50" width="900" height="500" fill="#f5f5dc" rx="5"/>
+
+                <!-- RECEPTION -->
+                <rect x="60" y="60" width="180" height="120" fill="#e8e0d0" rx="3"/>
+                <text x="150" y="85" text-anchor="middle" font-size="11" fill="#666" font-weight="bold">RECEPTION</text>
+
+                <!-- Reception desk -->
+                <rect x="100" y="110" width="100" height="40" fill="#8b4513" rx="3"/>
+                <rect x="110" y="120" width="30" height="20" fill="#333"/>
+                <rect x="160" y="120" width="30" height="20" fill="#333"/>
+
+                <!-- OPEN PLAN (Engineering) -->
+                <rect x="250" y="60" width="450" height="200" fill="#f0efe8" rx="3"/>
+                <text x="475" y="85" text-anchor="middle" font-size="11" fill="#666" font-weight="bold">OPEN PLAN (Engineering)</text>
+
+                <!-- Engineering desks -->
+                <g class="eng-desks">
+                    <rect x="280" y="100" width="60" height="40" fill="#5d4e37" rx="2"/>
+                    <rect x="285" y="105" width="20" height="15" fill="#333"/>
+                    <rect x="370" y="100" width="60" height="40" fill="#5d4e37" rx="2"/>
+                    <rect x="375" y="105" width="20" height="15" fill="#333"/>
+                    <rect x="460" y="100" width="60" height="40" fill="#5d4e37" rx="2"/>
+                    <rect x="465" y="105" width="20" height="15" fill="#333"/>
+                    <rect x="550" y="100" width="60" height="40" fill="#5d4e37" rx="2"/>
+                    <rect x="555" y="105" width="20" height="15" fill="#333"/>
+
+                    <rect x="280" y="160" width="60" height="40" fill="#5d4e37" rx="2"/>
+                    <rect x="370" y="160" width="60" height="40" fill="#5d4e37" rx="2"/>
+                    <rect x="460" y="160" width="60" height="40" fill="#5d4e37" rx="2"/>
+                    <rect x="550" y="160" width="60" height="40" fill="#5d4e37" rx="2"/>
+                </g>
+
+                <!-- Whiteboard -->
+                <rect x="620" y="100" width="60" height="80" fill="#fff" stroke="#ccc" rx="2"/>
+                <line x1="630" y1="115" x2="660" y2="115" stroke="#333" stroke-width="2"/>
+                <line x1="630" y1="130" x2="670" y2="130" stroke="#333" stroke-width="2"/>
+                <line x1="630" y1="145" x2="655" y2="145" stroke="#333" stroke-width="2"/>
+
+                <!-- MEETING ROOM 1 -->
+                <rect x="60" y="200" width="120" height="120" fill="#d4e6f1" rx="3"/>
+                <text x="120" y="225" text-anchor="middle" font-size="11" fill="#666" font-weight="bold">MEETING</text>
+                <text x="120" y="238" text-anchor="middle" font-size="11" fill="#666" font-weight="bold">ROOM 1</text>
+
+                <!-- Meeting table -->
+                <ellipse cx="120" cy="260" rx="40" ry="25" fill="#8b4513"/>
+                <!-- Meeting chairs -->
+                <rect x="95" y="235" width="15" height="10" fill="#666"/>
+                <rect x="130" y="235" width="15" height="10" fill="#666"/>
+                <rect x="95" y="280" width="15" height="10" fill="#666"/>
+                <rect x="130" y="280" width="15" height="10" fill="#666"/>
+
+                <!-- Projector -->
+                <rect x="145" y="205" width="25" height="15" fill="#444" rx="2"/>
+                <circle cx="157" cy="212" r="4" fill="#4ecdc4"/>
+
+                <!-- KITCHEN / BREAK ROOM -->
+                <rect x="200" y="200" width="200" height="120" fill="#fef9e7" rx="3"/>
+                <text x="300" y="225" text-anchor="middle" font-size="11" fill="#666" font-weight="bold">KITCHEN / BREAK</text>
+
+                <!-- Coffee machine -->
+                <rect x="220" y="240" width="40" height="50" fill="#555"/>
+                <rect x="225" y="250" width="15" height="20" fill="#333"/>
+                <rect x="245" y="255" width="10" height="15" fill="#fff"/>
+
+                <!-- Kitchen table -->
+                <ellipse cx="320" cy="280" rx="50" ry="30" fill="#a0522d"/>
+                <!-- Kitchen chairs -->
+                <circle cx="280" cy="280" r="12" fill="#8b4513"/>
+                <circle cx="360" cy="280" r="12" fill="#8b4513"/>
+                <circle cx="320" cy="240" r="12" fill="#8b4513"/>
+                <circle cx="320" cy="320" r="12" fill="#8b4513"/>
+
+                <!-- Fridge -->
+                <rect x="380" y="230" width="30" height="60" fill="#ccc" rx="2"/>
+                <line x1="395" y1="250" x2="395" y2="285" stroke="#999" stroke-width="2"/>
+
+                <!-- EXECUTIVE CORNER -->
+                <rect x="420" y="200" width="280" height="120" fill="#f5e6f5" rx="3"/>
+                <text x="560" y="225" text-anchor="middle" font-size="11" fill="#666" font-weight="bold">EXECUTIVE CORNER</text>
+
+                <!-- CEO desk -->
+                <rect x="500" y="250" width="100" height="50" fill="#5d4e37" rx="3"/>
+                <rect x="510" y="260" width="40" height="25" fill="#333"/>
+                <rect x="505" y="300" width="30" height="10" fill="#444"/>
+
+                <!-- HR DESK -->
+                <rect x="60" y="340" width="150" height="100" fill="#fef5e7" rx="3"/>
+                <text x="135" y="365" text-anchor="middle" font-size="11" fill="#666" font-weight="bold">HR DESK</text>
+                <rect x="85" y="380" width="100" height="40" fill="#8b4513" rx="2"/>
+                <rect x="90" y="385" width="40" height="25" fill="#333"/>
+
+                <!-- SALES FLOOR -->
+                <rect x="230" y="340" width="280" height="100" fill="#e8f8f5" rx="3"/>
+                <text x="370" y="365" text-anchor="middle" font-size="11" fill="#666" font-weight="bold">SALES FLOOR</text>
+
+                <!-- Sales desks with phones -->
+                <rect x="260" y="385" width="70" height="35" fill="#8b4513" rx="2"/>
+                <rect x="355" y="385" width="70" height="35" fill="#8b4513" rx="2"/>
+                <rect x="450" y="385" width="70" height="35" fill="#8b4513" rx="2"/>
+
+                <!-- Phone on desk -->
+                <rect x="275" y="378" width="15" height="8" fill="#333"/>
+                <rect x="370" y="378" width="15" height="8" fill="#333"/>
+                <rect x="465" y="378" width="15" height="8" fill="#333"/>
+
+                <!-- Deal board -->
+                <rect x="265" y="340" width="80" height="35" fill="#fff" stroke="#ccc"/>
+                <text x="305" y="360" text-anchor="middle" font-size="10" fill="#27ae60">$42,000</text>
+
+                <!-- STORAGE -->
+                <rect x="530" y="340" width="170" height="100" fill="#f0f0f0" rx="3"/>
+                <text x="615" y="365" text-anchor="middle" font-size="11" fill="#666" font-weight="bold">STORAGE</text>
+
+                <!-- Printer -->
+                <rect x="560" y="380" width="60" height="40" fill="#ddd" rx="3"/>
+                <rect x="565" y="385" width="50" height="25" fill="#fff" stroke="#ccc"/>
+                <rect id="printer-status" x="575" y="390" width="10" height="5" fill="#27ae60" rx="1"/>
+
+                <!-- Supply shelves -->
+                <rect x="640" y="365" width="40" height="60" fill="#bbb"/>
+                <rect x="645" y="375" width="30" height="8" fill="#aaa"/>
+                <rect x="645" y="390" width="30" height="8" fill="#aaa"/>
+                <rect x="645" y="405" width="30" height="8" fill="#aaa"/>
+
+                <!-- Entrance -->
+                <rect x="450" y="510" width="100" height="40" fill="#7f8c8d" rx="3"/>
+                <text x="500" y="535" text-anchor="middle" font-size="12" fill="#fff" font-weight="bold">ENTRANCE</text>
+
+                <!-- Walls/Grid -->
+                <line x1="50" y1="50" x2="950" y2="50" stroke="#333" stroke-width="3"/>
+                <line x1="50" y1="50" x2="50" y2="550" stroke="#333" stroke-width="3"/>
+                <line x1="950" y1="50" x2="950" y2="550" stroke="#333" stroke-width="3"/>
+                <line x1="50" y1="550" x2="950" y2="550" stroke="#333" stroke-width="3"/>
+
+                <!-- Interior walls -->
+                <line x1="240" y1="60" x2="240" y2="180" stroke="#999" stroke-width="2"/>
+                <line x1="700" y1="60" x2="700" y2="260" stroke="#999" stroke-width="2"/>
+                <line x1="180" y1="180" x2="180" y2="320" stroke="#999" stroke-width="2"/>
+                <line x1="180" y1="320" x2="400" y2="320" stroke="#999" stroke-width="2"/>
+                <line x1="510" y1="320" x2="700" y2="320" stroke="#999" stroke-width="2"/>
+
+                <!-- Characters group -->
+                <g id="characters"></g>
+
+                <!-- Speech bubbles -->
+                <g id="speech-bubbles"></g>
+            </svg>
+        </div>
+
+        <div id="bottom-bar">
+            <button class="btn btn-emergency" id="btn-emergency">Emergency Meeting</button>
+            <button class="btn btn-lunch" id="btn-lunch">Lunch Break</button>
+            <button class="btn btn-pause" id="btn-pause">Space: Pause</button>
+            <button class="btn btn-reset" id="btn-reset">R: Reset</button>
+        </div>
+
+        <div id="legend">
+            <span><span class="key">Space</span> Pause</span>
+            <span><span class="key">R</span> Reset</span>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // THE 9-TO-5 — OFFICE LIFE SIMULATOR
+        // ============================================
+
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Time constants
+        const SIM_MINUTES_PER_SECOND = 32; // 1 real second = 32 simulated minutes
+        const SIM_START_HOUR = 9;
+        const SIM_END_HOUR = 17;
+
+        // State
+        let simTime = 9 * 60; // minutes from midnight
+        let realTime = 0;
+        let paused = false;
+        let tasksDone = 0;
+        let dayComplete = false;
+
+        // Characters
+        const characters = [
+            {
+                name: 'Alex',
+                role: 'Engineer',
+                accent: 'alex',
+                startZone: 'Open Plan',
+                startPos: { x: 310, y: 120 },
+                color: '#3498db',
+                taskQueue: [],
+                currentTask: null,
+                state: 'idle',
+                animFrame: 0,
+                blocked: false,
+                hasCoffee: false,
+                atMeeting: false
+            },
+            {
+                name: 'Sam',
+                role: 'Sales',
+                accent: 'sam',
+                startZone: 'Sales Floor',
+                startPos: { x: 295, y: 402 },
+                color: '#2ecc71',
+                taskQueue: [],
+                currentTask: null,
+                state: 'idle',
+                animFrame: 0,
+                blocked: false,
+                projectorReady: false,
+                atMeeting: false
+            },
+            {
+                name: 'Jordan',
+                role: 'HR',
+                accent: 'jordan',
+                startZone: 'HR Desk',
+                startPos: { x: 135, y: 400 },
+                color: '#f39c12',
+                taskQueue: [],
+                currentTask: null,
+                state: 'idle',
+                animFrame: 0,
+                blocked: false,
+                interviewPending: false,
+                atMeeting: false
+            },
+            {
+                name: 'Riley',
+                role: 'Ops',
+                accent: 'riley',
+                startZone: 'Storage',
+                startPos: { x: 600, y: 400 },
+                color: '#e67e22',
+                taskQueue: [],
+                currentTask: null,
+                state: 'idle',
+                animFrame: 0,
+                blocked: false,
+                projectorOn: false
+            },
+            {
+                name: 'Casey',
+                role: 'Intern',
+                accent: 'casey',
+                startZone: 'Reception',
+                startPos: { x: 150, y: 155 },
+                color: '#f1c40f',
+                taskQueue: [],
+                currentTask: null,
+                state: 'idle',
+                animFrame: 0,
+                blocked: false,
+                atMeeting: false
+            }
+        ];
+
+        // Zone definitions
+        const zones = {
+            'Reception': { x: 150, y: 130, width: 80, height: 60 },
+            'Open Plan': { x: 475, y: 140, width: 200, height: 100 },
+            'Meeting Room': { x: 120, y: 260, width: 60, height: 60 },
+            'Kitchen': { x: 300, y: 280, width: 100, height: 60 },
+            'Executive': { x: 560, y: 260, width: 100, height: 60 },
+            'HR': { x: 135, y: 400, width: 80, height: 50 },
+            'Sales': { x: 370, y: 402, width: 100, height: 50 },
+            'Storage': { x: 600, y: 390, width: 80, height: 50 },
+            'Entrance': { x: 500, y: 530, width: 60, height: 30 }
+        };
+
+        // Shared resources
+        const resources = {
+            coffeeMachine: { busy: false, queue: [], brewing: false, brewTime: 0 },
+            projector: { on: false },
+            printer: { jobs: [], printing: false, printTime: 0 },
+            kitchenTable: { seated: [], maxSeats: 3 }
+        };
+
+        // SVG namespaces
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const charactersGroup = document.getElementById('characters');
+        const speechBubblesGroup = document.getElementById('speech-bubbles');
+
+        // Create character SVG
+        function createCharacterSVG(char) {
+            const g = document.createElementNS(svgNS, 'g');
+            g.setAttribute('id', `char-${char.name}`);
+            g.setAttribute('transform', `translate(${char.startPos.x}, ${char.startPos.y})`);
+
+            // Body (oval)
+            const body = document.createElementNS(svgNS, 'ellipse');
+            body.setAttribute('cx', 0);
+            body.setAttribute('cy', 10);
+            body.setAttribute('rx', 8);
+            body.setAttribute('ry', 12);
+            body.setAttribute('fill', `url(#${char.accent}-grad)`);
+            g.appendChild(body);
+
+            // Head
+            const head = document.createElementNS(svgNS, 'circle');
+            head.setAttribute('cx', 0);
+            head.setAttribute('cy', -5);
+            head.setAttribute('r', 7);
+            head.setAttribute('fill', '#ffd9b3');
+            g.appendChild(head);
+
+            // Hair (simple arc)
+            const hair = document.createElementNS(svgNS, 'path');
+            hair.setAttribute('d', 'M-6,-8 Q0,-14 6,-8');
+            hair.setAttribute('stroke', char.name === 'Alex' ? '#4a3728' : char.name === 'Sam' ? '#2c1810' : '#666');
+            hair.setAttribute('stroke-width', '3');
+            hair.setAttribute('fill', 'none');
+            g.appendChild(hair);
+
+            // Eyes
+            const leftEye = document.createElementNS(svgNS, 'circle');
+            leftEye.setAttribute('cx', -2.5);
+            leftEye.setAttribute('cy', -6);
+            leftEye.setAttribute('r', 1.5);
+            leftEye.setAttribute('fill', '#333');
+            g.appendChild(leftEye);
+
+            const rightEye = document.createElementNS(svgNS, 'circle');
+            rightEye.setAttribute('cx', 2.5);
+            rightEye.setAttribute('cy', -6);
+            rightEye.setAttribute('r', 1.5);
+            rightEye.setAttribute('fill', '#333');
+            g.appendChild(rightEye);
+
+            // Name label
+            const label = document.createElementNS(svgNS, 'text');
+            label.setAttribute('x', 0);
+            label.setAttribute('y', 30);
+            label.setAttribute('text-anchor', 'middle');
+            label.setAttribute('font-size', '9');
+            label.setAttribute('fill', '#333');
+            label.setAttribute('font-weight', 'bold');
+            label.textContent = char.name;
+            g.appendChild(label);
+
+            // Animation indicator (will be updated)
+            const animIndicator = document.createElementNS(svgNS, 'ellipse');
+            animIndicator.setAttribute('id', `anim-${char.name}`);
+            animIndicator.setAttribute('cx', 0);
+            animIndicator.setAttribute('cy', 22);
+            animIndicator.setAttribute('rx', 6);
+            animIndicator.setAttribute('ry', 3);
+            animIndicator.setAttribute('fill', 'rgba(0,0,0,0.2)');
+            g.appendChild(animIndicator);
+
+            charactersGroup.appendChild(g);
+            return g;
+        }
+
+        // Initialize characters
+        characters.forEach(char => createCharacterSVG(char));
+
+        // Zone positions for characters
+        function getZonePosition(zoneName, charIndex) {
+            const zone = zones[zoneName];
+            if (!zone) return { x: 500, y: 300 };
+
+            const offset = (charIndex % 3) * 20 - 20;
+            return {
+                x: zone.x + offset,
+                y: zone.y
+            };
+        }
+
+        // Task definitions
+        const taskDefs = {
+            alex: [
+                { name: 'arrive', duration: 8, zone: 'Entrance', action: 'walk' },
+                { name: 'code-review', duration: 30, zone: 'Open Plan', action: 'type', requires: 'coffee' },
+                { name: 'standup', duration: 15, zone: 'Meeting Room', action: 'talk', requires: 'team' },
+                { name: 'lunch', duration: 60, zone: 'Kitchen', action: 'eat' },
+                { name: 'debug', duration: 20, zone: 'Open Plan', action: 'urgent', urgent: true }
+            ],
+            sam: [
+                { name: 'cold-call', duration: 20, zone: 'Sales', action: 'type' },
+                { name: 'demo-prep', duration: 15, zone: 'Sales', action: 'type' },
+                { name: 'presentation', duration: 25, zone: 'Meeting Room', action: 'talk', requires: 'projector' },
+                { name: 'close-deal', duration: 10, zone: 'Sales', action: 'celebrate' },
+                { name: 'update-crm', duration: 10, zone: 'Sales', action: 'type' }
+            ],
+            jordan: [
+                { name: 'review-resumes', duration: 25, zone: 'HR', action: 'read' },
+                { name: 'interview-prep', duration: 15, zone: 'HR', action: 'wait' },
+                { name: 'interview', duration: 20, zone: 'Meeting Room', action: 'talk', requires: 'room' },
+                { name: 'file-paperwork', duration: 12, zone: 'HR', action: 'type' }
+            ],
+            riley: [
+                { name: 'restock', duration: 15, zone: 'Storage', action: 'walk' },
+                { name: 'fix-printer', duration: 12, zone: 'Storage', action: 'fix' },
+                { name: 'prep-meeting', duration: 10, zone: 'Meeting Room', action: 'setup' },
+                { name: 'coffee-delivery', duration: 8, zone: 'Kitchen', action: 'carry' }
+            ],
+            casey: [
+                { name: 'greet', duration: 15, zone: 'Reception', action: 'wave' },
+                { name: 'fetch-coffee', duration: 10, zone: 'Kitchen', action: 'carry' },
+                { name: 'shadow-meeting', duration: 15, zone: 'Meeting Room', action: 'wait' },
+                { name: 'reorganize', duration: 12, zone: 'Storage', action: 'wait' }
+            ]
+        };
+
+        // Initialize task queues
+        function initTaskQueues() {
+            characters.forEach(char => {
+                const defs = taskDefs[char.accent];
+                char.taskQueue = defs.map(d => ({ ...d }));
+                char.currentTask = null;
+                char.state = 'idle';
+                char.blocked = false;
+                char.hasCoffee = false;
+            });
+        }
+
+        // Navigate to zone
+        function navigateTo(char, zoneName, callback) {
+            const target = getZonePosition(zoneName, characters.indexOf(char));
+            char.targetX = target.x;
+            char.targetY = target.y;
+            char.navigating = true;
+            char.arrivalCallback = callback;
+            char.state = 'walk';
+        }
+
+        // Update character position
+        function updateCharacterPosition(char, deltaTime) {
+            if (!char.targetX && !char.targetY) return;
+
+            const dx = char.targetX - char.x;
+            const dy = char.targetY - char.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist < 5) {
+                char.x = char.targetX;
+                char.y = char.targetY;
+                char.navigating = false;
+                if (char.arrivalCallback) {
+                    char.arrivalCallback();
+                    char.arrivalCallback = null;
+                }
+            } else {
+                const speed = 60; // pixels per second
+                char.x += (dx / dist) * speed * deltaTime;
+                char.y += (dy / dist) * speed * deltaTime;
+            }
+        }
+
+        // Update character animations
+        function updateCharacterAnimation(char, time) {
+            const element = document.getElementById(`char-${char.name}`);
+            if (!element) return;
+
+            element.setAttribute('transform', `translate(${char.x || char.startPos.x}, ${char.y || char.startPos.y})`);
+
+            // Animation based on state
+            let scale = 1;
+            let offsetY = 0;
+
+            switch (char.state) {
+                case 'walk':
+                    if (!reducedMotion) {
+                        offsetY = Math.sin(time * 10) * 3;
+                        scale = 1 + Math.sin(time * 20) * 0.05;
+                    }
+                    break;
+                case 'type':
+                    if (!reducedMotion) {
+                        offsetY = Math.sin(time * 8) * 1;
+                    }
+                    break;
+                case 'talk':
+                    if (!reducedMotion) {
+                        scale = 1 + Math.sin(time * 6) * 0.1;
+                    }
+                    break;
+                case 'eat':
+                    if (!reducedMotion) {
+                        offsetY = Math.sin(time * 4) * 2;
+                    }
+                    break;
+                case 'urgent':
+                    if (!reducedMotion) {
+                        scale = 1 + Math.sin(time * 15) * 0.15;
+                        element.style.filter = 'drop-shadow(0 0 8px #e74c3c)';
+                    }
+                    break;
+                case 'celebrate':
+                    if (!reducedMotion) {
+                        scale = 1 + Math.sin(time * 8) * 0.2;
+                    }
+                    break;
+                default:
+                    if (!reducedMotion) {
+                        offsetY = Math.sin(time * 2) * 0.5;
+                    }
+                    element.style.filter = '';
+            }
+
+            const animEl = document.getElementById(`anim-${char.name}`);
+            if (animEl) {
+                animEl.setAttribute('cy', 22 + offsetY);
+            }
+
+            element.style.transform = `translate(${char.x || char.startPos.x}px, ${(char.y || char.startPos.y) + offsetY}px) scale(${scale})`;
+        }
+
+        // Speech bubble
+        function showSpeechBubble(char, text) {
+            const existing = document.getElementById(`bubble-${char.name}`);
+            if (existing) existing.remove();
+
+            const bubble = document.createElementNS(svgNS, 'g');
+            bubble.setAttribute('id', `bubble-${char.name}`);
+            bubble.setAttribute('transform', `translate(${char.x || char.startPos.x}, ${(char.y || char.startPos.y) - 40})`);
+
+            const rect = document.createElementNS(svgNS, 'rect');
+            rect.setAttribute('x', -25);
+            rect.setAttribute('y', -15);
+            rect.setAttribute('width', 50);
+            rect.setAttribute('height', 25);
+            rect.setAttribute('rx', 8);
+            rect.setAttribute('fill', 'white');
+            rect.setAttribute('stroke', '#ccc');
+            bubble.appendChild(rect);
+
+            const textEl = document.createElementNS(svgNS, 'text');
+            textEl.setAttribute('x', 0);
+            textEl.setAttribute('y', 2);
+            textEl.setAttribute('text-anchor', 'middle');
+            textEl.setAttribute('font-size', '10');
+            textEl.setAttribute('fill', '#333');
+            textEl.textContent = text;
+            bubble.appendChild(textEl);
+
+            speechBubblesGroup.appendChild(bubble);
+        }
+
+        function hideSpeechBubble(char) {
+            const bubble = document.getElementById(`bubble-${char.name}`);
+            if (bubble) bubble.remove();
+        }
+
+        // Process character tasks
+        function processTask(char, deltaTime) {
+            if (paused) return;
+
+            // Navigate to target if needed
+            if (char.navigating) {
+                updateCharacterPosition(char, deltaTime);
+                char.state = 'walk';
+                return;
+            }
+
+            // Start next task if idle
+            if (!char.currentTask && char.taskQueue.length > 0) {
+                const task = char.taskQueue[0];
+
+                // Check prerequisites
+                let canStart = true;
+                let blockReason = '';
+
+                if (task.requires === 'coffee' && !char.hasCoffee) {
+                    canStart = false;
+                    blockReason = 'Need coffee';
+                } else if (task.requires === 'projector' && !resources.projector.on) {
+                    canStart = false;
+                    blockReason = 'Projector off';
+                } else if (task.requires === 'room') {
+                    const inMeeting = characters.some(c => c.currentTask?.name === 'standup' || c.currentTask?.name === 'presentation');
+                    if (!inMeeting) {
+                        canStart = false;
+                        blockReason = 'No meeting';
+                    }
+                }
+
+                if (!canStart) {
+                    char.blocked = true;
+                    if (!reducedMotion) showSpeechBubble(char, blockReason);
+                    return;
+                }
+
+                char.blocked = false;
+                hideSpeechBubble(char);
+
+                // Navigate to zone
+                navigateTo(char, task.zone, () => {
+                    char.currentTask = { ...task, remaining: task.duration };
+                    char.state = task.action;
+                    char.taskStartTime = simTime;
+                });
+                return;
+            }
+
+            // Process current task
+            if (char.currentTask) {
+                // Advance task time
+                const simDelta = deltaTime * SIM_MINUTES_PER_SECOND;
+                char.currentTask.remaining -= simDelta;
+
+                // Special: get coffee
+                if (char.currentTask.name === 'fetch-coffee' && char.state === 'walk' && !char.navigating) {
+                    // At kitchen, get coffee
+                    if (resources.coffeeMachine.brewing) {
+                        char.state = 'wait';
+                    } else {
+                        resources.coffeeMachine.brewing = true;
+                        resources.coffeeMachine.brewTime = 5;
+                        char.state = 'wait';
+                        showSpeechBubble(char, 'Brewing...');
+                    }
+                }
+
+                // Special: deliver coffee to Jordan
+                if (char.currentTask.name === 'coffee-delivery') {
+                    const jordan = characters.find(c => c.name === 'Jordan');
+                    if (!jordan.hasCoffee && !jordan.atMeeting) {
+                        jordan.hasCoffee = true;
+                        showSpeechBubble(jordan, 'Coffee!');
+                        setTimeout(() => hideSpeechBubble(jordan), 2000);
+                    }
+                }
+
+                // Task complete
+                if (char.currentTask.remaining <= 0) {
+                    char.taskQueue.shift();
+                    char.currentTask = null;
+                    char.state = 'idle';
+
+                    // Random debug incident
+                    if (char.name === 'Alex' && Math.random() < 0.1) {
+                        char.taskQueue.unshift({ ...taskDefs.alex[4] });
+                    }
+
+                    // Turn on projector before presentation
+                    if (char.name === 'Riley' && char.taskQueue[0]?.name === 'prep-meeting') {
+                        resources.projector.on = true;
+                        document.getElementById('printer-status').setAttribute('fill', '#e74c3c');
+                    }
+                }
+            }
+        }
+
+        // Update resources
+        function updateResources(deltaTime) {
+            // Coffee machine
+            if (resources.coffeeMachine.brewing) {
+                resources.coffeeMachine.brewTime -= deltaTime * SIM_MINUTES_PER_SECOND;
+                if (resources.coffeeMachine.brewTime <= 0) {
+                    resources.coffeeMachine.brewing = false;
+                    const nextChar = resources.coffeeMachine.queue.shift();
+                    if (nextChar) {
+                        nextChar.hasCoffee = true;
+                        hideSpeechBubble(nextChar);
+                    }
+                }
+            }
+
+            // Printer
+            if (resources.printer.printing) {
+                resources.printer.printTime -= deltaTime * SIM_MINUTES_PER_SECOND;
+                if (resources.printer.printTime <= 0) {
+                    resources.printer.printing = false;
+                    document.getElementById('printer-status').setAttribute('fill', '#27ae60');
+                }
+            }
+        }
+
+        // Time progression
+        function updateTime(deltaTime) {
+            if (paused) return;
+
+            realTime += deltaTime;
+            simTime += deltaTime * SIM_MINUTES_PER_SECOND;
+
+            // Loop day
+            if (simTime >= SIM_END_HOUR * 60) {
+                simTime = SIM_START_HOUR * 60;
+                tasksDone = 0;
+                resetDay();
+            }
+
+            // Update clock display
+            const hours = Math.floor(simTime / 60);
+            const mins = Math.floor(simTime % 60);
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            const displayHour = hours > 12 ? hours - 12 : hours;
+            document.getElementById('clock').textContent = `${displayHour}:${mins.toString().padStart(2, '0')} ${ampm}`;
+        }
+
+        // Reset day
+        function resetDay() {
+            characters.forEach(char => {
+                char.x = char.startPos.x;
+                char.y = char.startPos.y;
+                char.targetX = null;
+                char.targetY = null;
+                char.navigating = false;
+                char.currentTask = null;
+                char.state = 'idle';
+                char.blocked = false;
+                char.hasCoffee = false;
+            });
+            initTaskQueues();
+
+            resources.coffeeMachine.brewing = false;
+            resources.coffeeMachine.queue = [];
+            resources.projector.on = false;
+            resources.printer.printing = false;
+        }
+
+        // Emergency meeting event
+        function triggerEmergency() {
+            if (paused) return;
+
+            // Save current states
+            characters.forEach(char => {
+                char.savedTask = char.currentTask;
+                char.savedQueue = [...char.taskQueue];
+                char.currentTask = null;
+                char.navigating = false;
+            });
+
+            // Move all to executive
+            characters.forEach((char, i) => {
+                setTimeout(() => {
+                    navigateTo(char, 'Executive', () => {
+                        char.state = 'talk';
+                        setTimeout(() => {
+                            char.state = 'idle';
+                        }, 2000);
+                    });
+                }, i * 200);
+            });
+
+            // Return to work after discussion
+            setTimeout(() => {
+                characters.forEach(char => {
+                    if (char.savedTask) {
+                        char.taskQueue.unshift(char.savedTask);
+                    }
+                });
+            }, 2500);
+        }
+
+        // Lunch break event
+        function triggerLunch() {
+            if (paused) return;
+
+            // Queue everyone for lunch
+            characters.forEach(char => {
+                if (!char.atMeeting) {
+                    navigateTo(char, 'Kitchen', () => {
+                        char.state = 'eat';
+                        setTimeout(() => {
+                            char.state = 'idle';
+                            navigateTo(char, char.startZone, () => {
+                                char.state = 'idle';
+                            });
+                        }, 5000);
+                    });
+                }
+            });
+        }
+
+        // FPS counter
+        let fpsCount = 0;
+        let fpsTime = 0;
+        let currentFps = 60;
+
+        // Main loop
+        let lastTime = performance.now();
+
+        function gameLoop(currentTime) {
+            requestAnimationFrame(gameLoop);
+
+            const deltaTime = Math.min((currentTime - lastTime) / 1000, 0.1);
+            lastTime = currentTime;
+
+            // FPS
+            fpsCount++;
+            fpsTime += deltaTime;
+            if (fpsTime >= 1) {
+                currentFps = Math.round(fpsCount / fpsTime);
+                document.getElementById('fps').textContent = currentFps;
+                fpsCount = 0;
+                fpsTime = 0;
+            }
+
+            // Update time
+            updateTime(deltaTime);
+
+            // Update resources
+            updateResources(deltaTime);
+
+            // Update characters
+            const time = currentTime / 1000;
+            characters.forEach(char => {
+                processTask(char, deltaTime);
+                updateCharacterAnimation(char, time);
+            });
+
+            // Update task count
+            let completed = 0;
+            characters.forEach(char => {
+                completed += (taskDefs[char.accent].length - char.taskQueue.length - (char.currentTask ? 1 : 0));
+            });
+            document.getElementById('tasks-done').textContent = completed;
+        }
+
+        // Controls
+        document.addEventListener('keydown', e => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                paused = !paused;
+                document.getElementById('btn-pause').textContent = paused ? 'Space: Resume' : 'Space: Pause';
+            } else if (e.code === 'KeyR') {
+                simTime = SIM_START_HOUR * 60;
+                resetDay();
+            }
+        });
+
+        document.getElementById('btn-emergency').addEventListener('click', triggerEmergency);
+        document.getElementById('btn-lunch').addEventListener('click', triggerLunch);
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            paused = !paused;
+            document.getElementById('btn-pause').textContent = paused ? 'Space: Resume' : 'Space: Pause';
+        });
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            simTime = SIM_START_HOUR * 60;
+            resetDay();
+        });
+
+        // Initialize
+        initTaskQueues();
+        characters.forEach(char => {
+            char.x = char.startPos.x;
+            char.y = char.startPos.y;
+        });
+        gameLoop(performance.now());
+    </script>
+</body>
+</html>

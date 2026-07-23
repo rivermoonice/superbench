@@ -1,0 +1,27 @@
+{
+  "benchmark": "yingzao-fashi-assembly",
+  "model": {
+    "name": "Composer 2.5",
+    "provider": "Anthropic",
+    "version": "2.5"
+  },
+  "run": {
+    "id": "2026-07-22-composer-2-5-yingzao",
+    "date": "2026-07-22"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+  ],
+  "size": {
+    "files": 4,
+    "bytes": 22848
+  },
+  "warnings": [
+    "Dougong bracket tiers are simplified box geometry; detailed joinery requires higher poly count.",
+    "Procedural wood grain texture; no external texture assets used.",
+    "Age slider drives color/roughness only; geometry deformation is minimal.",
+    "Five-bay Foguang-inspired proportions; not a 1:1 replica of any specific building."
+  ]
+}

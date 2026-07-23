@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Helm's Deep - GPT-5.5 Benchmark</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #070a10; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #edf4ff; }
+    #world { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+    .hud { position: fixed; left: 22px; top: 22px; width: min(360px, calc(100vw - 44px)); display: grid; gap: 12px; pointer-events: none; }
+    .panel { border: 1px solid rgba(175, 202, 238, .28); background: rgba(7, 13, 22, .74); backdrop-filter: blur(14px); box-shadow: 0 22px 80px rgba(0, 0, 0, .42); border-radius: 8px; padding: 14px 15px; }
+    h1 { margin: 0 0 6px; font-size: 20px; letter-spacing: 0; }
+    p { margin: 0; color: #b6c5d8; line-height: 1.45; font-size: 13px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat { border: 1px solid rgba(175, 202, 238, .18); border-radius: 7px; padding: 9px 10px; background: rgba(255, 255, 255, .05); }
+    .stat span { display: block; color: #91a7be; text-transform: uppercase; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+    .stat strong { display: block; margin-top: 3px; font-size: 14px; }
+    .button { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); border: 1px solid rgba(255, 208, 127, .45); background: rgba(210, 101, 36, .86); color: #fff8e8; padding: 13px 18px; border-radius: 7px; font-weight: 900; letter-spacing: .02em; cursor: pointer; box-shadow: 0 18px 60px rgba(210, 101, 36, .25); }
+    .button:hover { background: #ee7d35; }
+    #status { position: fixed; right: 22px; bottom: 22px; max-width: 340px; color: #d6e5f5; background: rgba(8, 13, 20, .68); border: 1px solid rgba(175, 202, 238, .2); border-radius: 8px; padding: 11px 13px; font-size: 12px; line-height: 1.45; }
+    @media (max-width: 720px) { .hud { left: 12px; top: 12px; width: calc(100vw - 24px); } .stats { grid-template-columns: 1fr; } #status { left: 12px; right: 12px; bottom: 78px; } .button { bottom: 16px; } }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="world" aria-label="First-person Three.js scene of Helm's Deep"></canvas>
+  <div class="hud">
+    <section class="panel">
+      <h1>Helm's Deep</h1>
+      <p>Pointer-lock first-person survey of the Hornburg, Deeping Wall, causeway, culvert, courtyard, caves, torches, rain, and mountain bowl.</p>
+    </section>
+    <section class="panel stats">
+      <div class="stat"><span>Move</span><strong>WASD</strong></div>
+      <div class="stat"><span>Run</span><strong>Shift</strong></div>
+      <div class="stat"><span>Look</span><strong>Mouse</strong></div>
+    </section>
+  </div>
+  <button class="button" id="enter">Enter first-person mode</button>
+  <div id="status">Waiting at the Deeping Wall. Click to lock the mouse and walk the fortress.</div>
+  <script type="module">
+    import * as THREE from 'three';
+
+    const canvas = document.getElementById('world');
+    const enter = document.getElementById('enter');
+    const statusEl = document.getElementById('status');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x09101b);
+    scene.fog = new THREE.FogExp2(0x1a2a3e, 0.018);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 900);
+    const player = { position: new THREE.Vector3(-36, 5.5, 64), velocity: new THREE.Vector3(), yaw: 0, pitch: 0, grounded: false };
+    const keys = new Set();
+    const colliders = [];
+    const clock = new THREE.Clock();
+
+    function textureCanvas(base, fleck, scale = 90) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = base;
+      g.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 3200; i += 1) {
+        const shade = Math.random() * 55 | 0;
+        g.fillStyle = `rgba(${fleck[0] + shade},${fleck[1] + shade},${fleck[2] + shade},${Math.random() * .28})`;
+        g.fillRect(Math.random() * 256, Math.random() * 256, Math.random() * scale / 18 + 1, Math.random() * scale / 22 + 1);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(scale / 12, scale / 12);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const stone = new THREE.MeshStandardMaterial({ map: textureCanvas('#49515a', [28, 32, 38], 42), roughness: .94, metalness: .02 });
+    const wetStone = new THREE.MeshStandardMaterial({ map: textureCanvas('#303943', [12, 18, 24], 58), roughness: .64, metalness: .04 });
+    const mud = new THREE.MeshStandardMaterial({ map: textureCanvas('#23201d', [40, 35, 30], 70), roughness: .9 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x5c3b24, roughness: .88, metalness: .02 });
+    const iron = new THREE.MeshStandardMaterial({ color: 0x1d242c, roughness: .72, metalness: .34 });
+    const caveMat = new THREE.MeshStandardMaterial({ color: 0x111821, roughness: .95 });
+
+    scene.add(new THREE.HemisphereLight(0x9db8d8, 0x16191c, 1.15));
+    const moon = new THREE.DirectionalLight(0xb8c8e8, 1.45);
+    moon.position.set(-70, 105, 42);
+    moon.castShadow = true;
+    moon.shadow.camera.left = -140;
+    moon.shadow.camera.right = 140;
+    moon.shadow.camera.top = 140;
+    moon.shadow.camera.bottom = -140;
+    moon.shadow.mapSize.set(2048, 2048);
+    scene.add(moon);
+
+    function addBox(name, x, y, z, sx, sy, sz, material, collider = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = name;
+      scene.add(mesh);
+      if (collider) colliders.push(new THREE.Box3().setFromObject(mesh).expandByScalar(.2));
+      return mesh;
+    }
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(360, 360, 48, 48), mud);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    for (let i = 0; i < 70; i += 1) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(THREE.MathUtils.randFloat(1.5, 5.5), 1), wetStone);
+      const angle = (i / 70) * Math.PI * 2;
+      const radius = THREE.MathUtils.randFloat(88, 150);
+      rock.position.set(Math.cos(angle) * radius, THREE.MathUtils.randFloat(4, 28), Math.sin(angle) * radius - 12);
+      rock.scale.y = THREE.MathUtils.randFloat(1.8, 6.2);
+      rock.rotation.set(Math.random(), Math.random(), Math.random());
+      rock.castShadow = rock.receiveShadow = true;
+      scene.add(rock);
+    }
+
+    addBox('Hornburg keep', -28, 21, -30, 34, 42, 38, stone);
+    addBox('Great hall', -28, 35, -30, 24, 12, 50, stone);
+    addBox('Main gatehouse', -10, 12, 12, 24, 24, 18, stone);
+    addBox('Gate iron doors', -10, 7.5, 21.4, 14, 15, 1.2, iron);
+    addBox('Internal ramp', -20, 3, 28, 20, 5, 46, wetStone, false).rotation.x = -0.18;
+    addBox('Courtyard flagstones', -30, .2, 5, 52, .4, 56, wetStone, false);
+    addBox('Glittering Caves entrance', -43, 7, -58, 19, 14, 4, caveMat);
+
+    const wallCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-82, 10, 30),
+      new THREE.Vector3(-48, 10, 45),
+      new THREE.Vector3(-4, 10, 43),
+      new THREE.Vector3(42, 10, 30),
+      new THREE.Vector3(77, 10, 6)
+    ]);
+    const points = wallCurve.getPoints(18);
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const a = points[i], b = points[i + 1];
+      const mid = a.clone().add(b).multiplyScalar(.5);
+      const len = a.distanceTo(b);
+      const segment = addBox('Deeping Wall segment', mid.x, 10, mid.z, len + 1, 20, 6, stone);
+      segment.rotation.y = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2;
+      for (let c = 0; c < 3; c += 1) {
+        const t = (c + 1) / 4;
+        const x = THREE.MathUtils.lerp(a.x, b.x, t);
+        const z = THREE.MathUtils.lerp(a.z, b.z, t);
+        const crenel = addBox('Crenellation', x, 22.2, z, 3.2, 4.2, 7.2, stone);
+        crenel.rotation.y = segment.rotation.y;
+      }
+    }
+
+    addBox('Deeping culvert stream', -4, .25, 47, 10, .5, 34, new THREE.MeshStandardMaterial({ color: 0x263f55, roughness: .38, metalness: .02 }), false);
+    addBox('Causeway', -8, 2.2, 55, 18, 4.4, 78, wetStone, false).rotation.x = .16;
+    addBox('Causeway west wall', -19, 6.5, 53, 2.6, 9, 72, stone);
+    addBox('Causeway east wall', 3, 6.5, 53, 2.6, 9, 72, stone);
+
+    for (let i = 0; i < 10; i += 1) {
+      const tower = addBox('Hornburg tower', -62 + i * 14, 20, i % 2 ? 28 : 38, 8, 40, 8, stone);
+      tower.geometry = new THREE.CylinderGeometry(5, 5.7, 40, 12);
+      tower.position.y = 20;
+      colliders.push(new THREE.Box3().setFromObject(tower).expandByScalar(.2));
+    }
+
+    for (let i = 0; i < 22; i += 1) {
+      const x = THREE.MathUtils.randFloat(-58, -5);
+      const z = THREE.MathUtils.randFloat(-18, 22);
+      addBox('Courtyard crate', x, 1.2, z, 3, 2.4, 3, wood);
+    }
+
+    for (let i = 0; i < 9; i += 1) {
+      const ladder = addBox('Siege ladder', -70 + i * 17, 9, 39 - Math.random() * 9, 1.2, 19, .8, wood, false);
+      ladder.rotation.z = THREE.MathUtils.degToRad(18);
+      ladder.rotation.y = THREE.MathUtils.degToRad(4);
+    }
+
+    function torch(x, y, z) {
+      const pole = addBox('Torch bracket', x, y, z, .35, 2.4, .35, iron, false);
+      const flame = new THREE.PointLight(0xff9b45, 2.4, 28, 1.8);
+      flame.position.set(x, y + 1.2, z);
+      scene.add(flame);
+      const sprite = new THREE.Mesh(new THREE.SphereGeometry(.65, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffb24d, transparent: true, opacity: .8 }));
+      sprite.position.copy(flame.position);
+      scene.add(sprite);
+      return { flame, sprite, seed: Math.random() * 10 };
+    }
+    const torches = [];
+    for (let i = 0; i < 14; i += 1) torches.push(torch(-72 + i * 11, 23, 36 - (i % 2) * 8));
+    for (let i = 0; i < 6; i += 1) torches.push(torch(-18, 12, 18 + i * 10));
+
+    const rainCount = 2200;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i += 1) {
+      rainPos[i * 3] = THREE.MathUtils.randFloatSpread(180);
+      rainPos[i * 3 + 1] = THREE.MathUtils.randFloat(18, 92);
+      rainPos[i * 3 + 2] = THREE.MathUtils.randFloatSpread(180);
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaec6df, size: .08, transparent: true, opacity: .52 }));
+    scene.add(rain);
+
+    const smokeGeo = new THREE.BufferGeometry();
+    const smokePos = new Float32Array(80 * 3);
+    for (let i = 0; i < 80; i += 1) {
+      smokePos[i * 3] = THREE.MathUtils.randFloat(58, 130);
+      smokePos[i * 3 + 1] = THREE.MathUtils.randFloat(1, 5);
+      smokePos[i * 3 + 2] = THREE.MathUtils.randFloat(30, 95);
+    }
+    smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+    scene.add(new THREE.Points(smokeGeo, new THREE.PointsMaterial({ color: 0xff7b32, size: 1.5, transparent: true, opacity: .72 })));
+
+    function syncCamera() {
+      camera.position.copy(player.position);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+    }
+
+    function demoCamera(time) {
+      camera.position.set(-82 + Math.sin(time * .16) * 6, 34, 96 + Math.cos(time * .14) * 5);
+      camera.lookAt(-24, 14, 12);
+    }
+
+    function testCollision(pos) {
+      const box = new THREE.Box3(
+        new THREE.Vector3(pos.x - 1.1, pos.y - 4.8, pos.z - 1.1),
+        new THREE.Vector3(pos.x + 1.1, pos.y + .4, pos.z + 1.1)
+      );
+      return colliders.some((c) => c.intersectsBox(box));
+    }
+
+    function movePlayer(dt) {
+      const forward = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+      const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+      const wish = new THREE.Vector3();
+      if (keys.has('KeyW')) wish.add(forward);
+      if (keys.has('KeyS')) wish.sub(forward);
+      if (keys.has('KeyD')) wish.add(right);
+      if (keys.has('KeyA')) wish.sub(right);
+      if (wish.lengthSq() > 0) wish.normalize();
+      const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 20 : 10;
+      const next = player.position.clone();
+      next.x += wish.x * speed * dt;
+      if (!testCollision(next)) player.position.x = next.x;
+      next.copy(player.position);
+      next.z += wish.z * speed * dt;
+      if (!testCollision(next)) player.position.z = next.z;
+      player.velocity.y -= 28 * dt;
+      if (keys.has('Space') && player.grounded) {
+        player.velocity.y = 10;
+        player.grounded = false;
+      }
+      player.position.y += player.velocity.y * dt;
+      const groundY = 5.5;
+      if (player.position.y < groundY) {
+        player.position.y = groundY;
+        player.velocity.y = 0;
+        player.grounded = true;
+      }
+    }
+
+    enter.addEventListener('click', () => canvas.requestPointerLock());
+    document.addEventListener('pointerlockchange', () => {
+      const locked = document.pointerLockElement === canvas;
+      enter.style.display = locked ? 'none' : 'block';
+      statusEl.textContent = locked ? 'Mouse locked. Explore the gate, courtyard, caves, wall walk, culvert, and causeway.' : 'Mouse released. Click Enter first-person mode to continue.';
+    });
+    document.addEventListener('mousemove', (event) => {
+      if (document.pointerLockElement !== canvas) return;
+      player.yaw -= event.movementX * .0022;
+      player.pitch -= event.movementY * .0022;
+      player.pitch = THREE.MathUtils.clamp(player.pitch, -1.36, 1.25);
+    });
+    document.addEventListener('keydown', (event) => keys.add(event.code));
+    document.addEventListener('keyup', (event) => keys.delete(event.code));
+
+    function animate() {
+      const dt = Math.min(clock.getDelta(), .033);
+      const time = clock.elapsedTime;
+      if (document.pointerLockElement === canvas) {
+        movePlayer(dt);
+        syncCamera();
+      } else {
+        demoCamera(time);
+      }
+      for (const t of torches) {
+        const pulse = 1 + Math.sin(time * 6 + t.seed) * .12;
+        t.flame.intensity = 2.1 * pulse;
+        t.sprite.scale.setScalar(pulse);
+      }
+      const p = rainGeo.attributes.position.array;
+      for (let i = 0; i < rainCount; i += 1) {
+        p[i * 3 + 1] -= dt * 44;
+        p[i * 3] -= dt * 5;
+        if (p[i * 3 + 1] < 0) {
+          p[i * 3 + 1] = THREE.MathUtils.randFloat(42, 92);
+          p[i * 3] = THREE.MathUtils.randFloatSpread(180);
+          p[i * 3 + 2] = THREE.MathUtils.randFloatSpread(180);
+        }
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    syncCamera();
+    animate();
+  </script>
+</body>
+</html>

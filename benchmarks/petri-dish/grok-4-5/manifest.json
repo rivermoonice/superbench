@@ -1,0 +1,21 @@
+{
+  "benchmark": "petri-dish",
+  "model": {
+    "name": "Grok 4.5",
+    "provider": "xAI",
+    "version": "4.5"
+  },
+  "run": {
+    "id": "2026-07-09-ee4a",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 6,
+    "bytes": 21270
+  },
+  "warnings": [
+    "Population chart uses dual independent y-scales for prey and predators."
+  ]
+}

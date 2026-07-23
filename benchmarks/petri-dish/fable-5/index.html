@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Petri Dish — Emergent Life Simulation</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="dish"></canvas>
+    <canvas id="chart"></canvas>
+    <div id="sidebar">
+      <h2>Petri Dish</h2>
+      <button id="btn-prey">Add Prey <span id="prey-count">(0)</span></button>
+      <button id="btn-predator">Add Predator <span id="predator-count">(0)</span></button>
+      <button id="btn-pause">Pause</button>
+      <div class="slider-container">
+        <label>Speed: <span id="speed-value">1.0x</span></label>
+        <input type="range" id="speed-slider" min="0.25" max="4" step="0.25" value="1">
+      </div>
+      <button id="btn-reset">Reset</button>
+    </div>
+    <div id="hud">
+      <div id="fps">FPS: --</div>
+      <div id="agent-count">Prey: 0 · Predators: 0</div>
+    </div>
+  </div>
+  <script src="js/simulation.js"></script>
+</body>
+</html>

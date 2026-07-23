@@ -1,0 +1,1261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#3d2c54">
+  <title>Emberwild Island</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --ink: #fff8ea;
+      --muted: rgba(255, 248, 234, .68);
+      --panel: rgba(31, 25, 42, .72);
+      --panel-solid: #241d30;
+      --edge: rgba(255, 238, 214, .2);
+      --accent: #f3a35c;
+      --accent-ink: #2b1820;
+      --shadow: rgba(32, 15, 31, .34);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --ink: #2a1d31;
+        --muted: rgba(42, 29, 49, .72);
+        --panel: rgba(255, 247, 230, .78);
+        --panel-solid: #fff4df;
+        --edge: rgba(79, 47, 72, .18);
+        --shadow: rgba(58, 31, 50, .22);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #3d2c54;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body { min-height: 100dvh; }
+
+    button, canvas { -webkit-tap-highlight-color: transparent; }
+
+    #world {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+      outline: none;
+    }
+
+    #world.dragging { cursor: grabbing; }
+
+    #world:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: -5px;
+    }
+
+    .ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      color: var(--ink);
+      text-shadow: 0 1px 8px var(--shadow);
+      z-index: 2;
+    }
+
+    .brand {
+      position: absolute;
+      top: max(20px, env(safe-area-inset-top));
+      left: max(22px, env(safe-area-inset-left));
+      display: grid;
+      gap: 2px;
+      letter-spacing: .08em;
+    }
+
+    .brand strong {
+      font-size: 13px;
+      font-weight: 760;
+      text-transform: uppercase;
+      letter-spacing: .17em;
+    }
+
+    .brand span {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .hud {
+      position: absolute;
+      top: max(16px, env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      width: 182px;
+      padding: 12px;
+      border: 1px solid var(--edge);
+      border-radius: 14px;
+      background: var(--panel);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 18px 48px var(--shadow);
+      backdrop-filter: blur(15px) saturate(125%);
+      -webkit-backdrop-filter: blur(15px) saturate(125%);
+    }
+
+    .readouts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 1px 2px 10px;
+    }
+
+    .readout { min-width: 0; }
+
+    .label {
+      display: block;
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .value {
+      display: block;
+      margin-top: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 15px;
+      font-weight: 720;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    #minimap {
+      width: 156px;
+      height: 118px;
+      display: block;
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      background: rgba(30, 23, 42, .46);
+    }
+
+    .inventory {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      padding-top: 10px;
+    }
+
+    .material {
+      padding: 7px 8px;
+      border-radius: 8px;
+      background: rgba(243, 163, 92, .11);
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.15;
+    }
+
+    .material b {
+      display: block;
+      margin-bottom: 2px;
+      color: var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 14px;
+    }
+
+    .mode {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid var(--edge);
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    #mode-value { color: var(--accent); }
+
+    .controls {
+      position: absolute;
+      left: max(18px, env(safe-area-inset-left));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      max-width: calc(100vw - 36px);
+      padding: 11px 14px;
+      border: 1px solid var(--edge);
+      border-radius: 12px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 620;
+      letter-spacing: .02em;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 14px 38px var(--shadow);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: opacity .8s ease, transform .8s ease;
+    }
+
+    .controls.hidden {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    .crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      opacity: .78;
+    }
+
+    .crosshair::before, .crosshair::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      background: rgba(255, 248, 231, .9);
+      box-shadow: 0 1px 5px rgba(45, 25, 39, .4);
+      transform: translate(-50%, -50%);
+    }
+
+    .crosshair::before { width: 14px; height: 1px; }
+    .crosshair::after { width: 1px; height: 14px; }
+
+    .prompt {
+      position: absolute;
+      left: 50%;
+      bottom: max(44px, calc(env(safe-area-inset-bottom) + 40px));
+      max-width: min(420px, calc(100vw - 40px));
+      padding: 9px 13px;
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 650;
+      text-align: center;
+      opacity: 0;
+      transform: translate(-50%, 6px);
+      transition: opacity .18s ease, transform .18s ease;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .prompt.visible { opacity: 1; transform: translate(-50%, 0); }
+    .key { color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    #toast {
+      position: absolute;
+      left: 50%;
+      top: 22%;
+      max-width: min(360px, calc(100vw - 40px));
+      padding: 10px 13px;
+      border: 1px solid rgba(243, 163, 92, .42);
+      border-radius: 10px;
+      background: var(--panel-solid);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 650;
+      opacity: 0;
+      transform: translate(-50%, -6px);
+      transition: opacity .22s ease, transform .22s ease;
+    }
+
+    #toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+    .craft {
+      position: fixed;
+      left: 50%;
+      bottom: max(24px, env(safe-area-inset-bottom));
+      z-index: 5;
+      width: min(540px, calc(100vw - 32px));
+      padding: 17px;
+      border: 1px solid var(--edge);
+      border-radius: 16px;
+      background: var(--panel-solid);
+      color: var(--ink);
+      box-shadow: 0 26px 80px rgba(25, 13, 28, .45), inset 0 1px 0 rgba(255,255,255,.1);
+      transform: translate(-50%, 0);
+    }
+
+    .craft[hidden] { display: none; }
+
+    .craft-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 13px;
+    }
+
+    .craft h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -.02em;
+    }
+
+    .craft p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .close {
+      flex: 0 0 auto;
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--edge);
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink);
+      font: 700 14px/1 ui-monospace, monospace;
+      cursor: pointer;
+    }
+
+    .recipes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .recipe {
+      min-width: 0;
+      min-height: 112px;
+      padding: 12px;
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      background: rgba(243, 163, 92, .07);
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .16s ease, background .16s ease, transform .16s ease;
+    }
+
+    .recipe:hover { border-color: rgba(243, 163, 92, .58); background: rgba(243, 163, 92, .13); }
+    .recipe:active { transform: scale(.98); }
+    .recipe:disabled { cursor: not-allowed; opacity: .42; }
+    .recipe:focus-visible, .close:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    .recipe strong { display: block; font-size: 12px; }
+    .recipe span { display: block; margin-top: 7px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .recipe .cost { margin-top: 11px; color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    #fallback {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: none;
+      place-items: center;
+      padding: 30px;
+      background: #3d2c54;
+      color: #fff3e2;
+      text-align: center;
+    }
+
+    #fallback.visible { display: grid; }
+    #fallback div { max-width: 480px; }
+    #fallback h1 { margin: 0 0 12px; font-size: 25px; }
+    #fallback p { margin: 0; color: rgba(255,243,226,.75); line-height: 1.6; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    @media (max-width: 620px) {
+      .brand span { display: none; }
+      .hud { width: 154px; padding: 10px; }
+      #minimap { width: 132px; height: 94px; }
+      .readouts { gap: 7px; }
+      .value { font-size: 13px; }
+      .recipes { grid-template-columns: 1fr; max-height: 44vh; overflow-y: auto; }
+      .recipe { min-height: 82px; }
+      .controls { right: 18px; font-size: 10px; }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .hud, .controls, .prompt { background: var(--panel-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .controls, .prompt, #toast, .recipe { transition-duration: .01ms; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="world" tabindex="0" aria-label="Emberwild Island 3D world. Use W A S D to move, drag to look, E to harvest trees, C to craft at the workbench, and F to toggle free-fly."></canvas>
+
+  <main class="ui" aria-hidden="true">
+    <div class="brand"><strong>Emberwild</strong><span>Golden hour on a quiet island</span></div>
+    <section class="hud" aria-label="World status">
+      <div class="readouts">
+        <div class="readout"><span class="label">FPS</span><span class="value" id="fps">--</span></div>
+        <div class="readout"><span class="label">Compass</span><span class="value" id="compass">N 000</span></div>
+      </div>
+      <canvas id="minimap" width="312" height="236" aria-label="Island minimap"></canvas>
+      <div class="inventory">
+        <div class="material"><b id="timber">0</b>Timber</div>
+        <div class="material"><b id="resin">0</b>Resin</div>
+      </div>
+      <div class="mode"><span>Travel mode</span><span id="mode-value">Walk</span></div>
+    </section>
+    <div class="crosshair"></div>
+    <div class="prompt" id="prompt"></div>
+    <div id="toast"></div>
+    <div class="controls" id="controls">WASD move · drag look · E harvest · C craft · F toggle fly</div>
+  </main>
+
+  <section class="craft" id="craft" role="dialog" aria-modal="true" aria-labelledby="craft-title" hidden>
+    <div class="craft-head">
+      <div>
+        <h2 id="craft-title">Workbench</h2>
+        <p>Choose an island object. It will be placed on the ground ahead of you.</p>
+      </div>
+      <button class="close" id="craft-close" type="button" aria-label="Close crafting">C</button>
+    </div>
+    <div class="recipes">
+      <button class="recipe" type="button" data-recipe="marker">
+        <strong>Path Marker</strong><span>A cedar post with an amber trail face.</span><span class="cost">2 timber</span>
+      </button>
+      <button class="recipe" type="button" data-recipe="bowl">
+        <strong>Fire Bowl</strong><span>A warm signal fire held in river stone.</span><span class="cost">3 timber + 1 resin</span>
+      </button>
+      <button class="recipe" type="button" data-recipe="seat">
+        <strong>Canopy Seat</strong><span>A low bench shaped from rough island wood.</span><span class="cost">4 timber</span>
+      </button>
+    </div>
+  </section>
+
+  <div id="fallback" role="alert">
+    <div><h1>The island could not be rendered</h1><p>This experience needs WebGL and a browser that supports JavaScript modules. Try enabling hardware acceleration, then reload the page.</p></div>
+  </div>
+  <div class="sr-only" id="live" aria-live="polite"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const canvas = document.querySelector('#world');
+    const fallback = document.querySelector('#fallback');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const els = {
+      fps: document.querySelector('#fps'),
+      compass: document.querySelector('#compass'),
+      timber: document.querySelector('#timber'),
+      resin: document.querySelector('#resin'),
+      mode: document.querySelector('#mode-value'),
+      controls: document.querySelector('#controls'),
+      prompt: document.querySelector('#prompt'),
+      toast: document.querySelector('#toast'),
+      craft: document.querySelector('#craft'),
+      craftClose: document.querySelector('#craft-close'),
+      live: document.querySelector('#live'),
+      minimap: document.querySelector('#minimap')
+    };
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    } catch (error) {
+      fallback.classList.add('visible');
+      throw error;
+    }
+
+    // Keep the procedural scene inside the benchmark's integrated-GPU budget.
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
+    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0xc67a73, 38, 112);
+
+    const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.08, 230);
+    camera.rotation.order = 'YXZ';
+    scene.add(camera);
+
+    const clock = new THREE.Clock();
+    const world = new THREE.Group();
+    scene.add(world);
+
+    const accent = new THREE.Color(0xf3a35c);
+    const tmpColor = new THREE.Color();
+
+    function smoothstep(edge0, edge1, x) {
+      const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function terrainHeight(x, z) {
+      const radial = Math.sqrt((x * x) / (58 * 58) + (z * z) / (52 * 52));
+      const island = 7.2 * (1 - radial * radial);
+      const broad = Math.sin(x * 0.105 + .6) * .48 + Math.sin(z * .13 - .8) * .36;
+      const facets = Math.sin((x + z) * .068) * .42 + Math.cos((x - z) * .092) * .28;
+      const pond = 5.6 * Math.exp(-(((x + 27) * (x + 27)) / 205 + ((z - 7) * (z - 7)) / 115));
+      return Math.max(-3.2, island + broad + facets + .5 - pond);
+    }
+
+    function terrainColor(y, x, z) {
+      const variation = Math.sin(x * 2.17 + z * 1.31) * .035;
+      if (y < 1.7) return tmpColor.setHSL(.09 + variation, .39, .42);
+      if (y < 3.0) return tmpColor.setHSL(.12 + variation, .36, .49);
+      if (y > 7.1) return tmpColor.setHSL(.19 + variation, .28, .42);
+      return tmpColor.setHSL(.18 + variation, .35, .36 + y * .012);
+    }
+
+    function buildTerrain() {
+      const size = 122;
+      const segments = 54;
+      const step = size / segments;
+      const positions = [];
+      const colors = [];
+
+      const pushTri = (a, b, c) => {
+        const avgY = (a[1] + b[1] + c[1]) / 3;
+        const color = terrainColor(avgY, (a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3).clone();
+        for (const p of [a, b, c]) {
+          positions.push(p[0], p[1], p[2]);
+          colors.push(color.r, color.g, color.b);
+        }
+      };
+
+      for (let zi = 0; zi < segments; zi++) {
+        for (let xi = 0; xi < segments; xi++) {
+          const x0 = -size / 2 + xi * step;
+          const x1 = x0 + step;
+          const z0 = -size / 2 + zi * step;
+          const z1 = z0 + step;
+          const a = [x0, terrainHeight(x0, z0), z0];
+          const b = [x1, terrainHeight(x1, z0), z0];
+          const c = [x0, terrainHeight(x0, z1), z1];
+          const d = [x1, terrainHeight(x1, z1), z1];
+          if ((xi + zi) % 2) {
+            pushTri(a, b, c); pushTri(b, d, c);
+          } else {
+            pushTri(a, b, d); pushTri(a, d, c);
+          }
+        }
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geometry.computeVertexNormals();
+      const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .98, metalness: 0 });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.receiveShadow = true;
+      world.add(mesh);
+    }
+
+    function buildSky() {
+      const geometry = new THREE.SphereGeometry(170, 24, 12);
+      const material = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          zenith: { value: new THREE.Color(0x312752) },
+          upper: { value: new THREE.Color(0x72506e) },
+          horizon: { value: new THREE.Color(0xef936e) },
+          sunColor: { value: new THREE.Color(0xffd7a0) },
+          sunDir: { value: new THREE.Vector3(-.74, .28, -.6).normalize() }
+        },
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 zenith;
+          uniform vec3 upper;
+          uniform vec3 horizon;
+          uniform vec3 sunColor;
+          uniform vec3 sunDir;
+          varying vec3 vDir;
+          void main() {
+            float y = clamp(vDir.y, 0.0, 1.0);
+            vec3 sky = mix(horizon, upper, smoothstep(0.0, 0.42, y));
+            sky = mix(sky, zenith, smoothstep(0.46, 1.0, y));
+            float sun = pow(max(dot(normalize(vDir), sunDir), 0.0), 420.0);
+            float halo = pow(max(dot(normalize(vDir), sunDir), 0.0), 22.0);
+            gl_FragColor = vec4(sky + sunColor * sun * 1.5 + sunColor * halo * .13, 1.0);
+          }
+        `
+      });
+      scene.add(new THREE.Mesh(geometry, material));
+    }
+
+    function buildWater() {
+      const rings = 11;
+      const sides = 38;
+      const positions = [0, 0, 0];
+      const indices = [];
+      for (let r = 1; r <= rings; r++) {
+        const radius = r / rings;
+        for (let i = 0; i < sides; i++) {
+          const a = (i / sides) * Math.PI * 2;
+          positions.push(Math.cos(a) * radius * 15.5, 0, Math.sin(a) * radius * 10.4);
+        }
+      }
+      for (let i = 0; i < sides; i++) indices.push(0, 1 + i, 1 + ((i + 1) % sides));
+      for (let r = 1; r < rings; r++) {
+        const inner = 1 + (r - 1) * sides;
+        const outer = 1 + r * sides;
+        for (let i = 0; i < sides; i++) {
+          const n = (i + 1) % sides;
+          indices.push(inner + i, outer + i, outer + n, inner + i, outer + n, inner + n);
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setIndex(indices);
+      const material = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          time: { value: 0 },
+          shallow: { value: new THREE.Color(0x6e9c9d) },
+          deep: { value: new THREE.Color(0x36566e) },
+          sun: { value: new THREE.Color(0xffc782) },
+          reduce: { value: reducedMotion ? .38 : 1 }
+        },
+        vertexShader: `
+          uniform float time;
+          uniform float reduce;
+          varying vec3 vWorld;
+          varying vec3 vNormal;
+          varying float vWave;
+          void main() {
+            vec3 p = position;
+            float t = time * reduce;
+            float w1 = sin((p.x + t * 1.4) * .44) * .10;
+            float w2 = cos((p.z - t) * .51 + p.x * .13) * .075;
+            p.y += w1 + w2;
+            vec3 n = normalize(vec3(-.044 * cos((p.x + t * 1.4) * .44), 1.0, .038 * sin((p.z - t) * .51 + p.x * .13)));
+            vNormal = normalize(normalMatrix * n);
+            vWorld = (modelMatrix * vec4(p, 1.0)).xyz;
+            vWave = w1 + w2;
+            gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 shallow;
+          uniform vec3 deep;
+          uniform vec3 sun;
+          varying vec3 vWorld;
+          varying vec3 vNormal;
+          varying float vWave;
+          void main() {
+            vec3 n = normalize(vNormal);
+            vec3 viewDir = normalize(cameraPosition - vWorld);
+            vec3 lightDir = normalize(vec3(-.74, .42, -.54));
+            float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.5);
+            float specular = pow(max(dot(n, normalize(lightDir + viewDir)), 0.0), 92.0);
+            vec3 color = mix(deep, shallow, .52 + vWave * 1.4);
+            color += sun * specular * 1.7 + vec3(.22, .15, .2) * fresnel;
+            gl_FragColor = vec4(color, .86);
+          }
+        `
+      });
+      const water = new THREE.Mesh(geometry, material);
+      water.position.set(-27, 2.05, 7);
+      water.renderOrder = 2;
+      world.add(water);
+      return material;
+    }
+
+    const pathPoints = [
+      new THREE.Vector3(24, 0, -34), new THREE.Vector3(16, 0, -22),
+      new THREE.Vector3(9, 0, -13), new THREE.Vector3(5, 0, -4),
+      new THREE.Vector3(4, 0, 6), new THREE.Vector3(11, 0, 16),
+      new THREE.Vector3(22, 0, 26), new THREE.Vector3(31, 0, 35)
+    ];
+    const pathCurve = new THREE.CatmullRomCurve3(pathPoints);
+
+    function buildPath() {
+      const geometry = new THREE.CylinderGeometry(1, 1.08, .18, 7);
+      const materials = [
+        new THREE.MeshStandardMaterial({ color: 0x8b7c78, roughness: 1, flatShading: true }),
+        new THREE.MeshStandardMaterial({ color: 0x9d8b80, roughness: 1, flatShading: true }),
+        new THREE.MeshStandardMaterial({ color: 0x776b70, roughness: 1, flatShading: true })
+      ];
+      for (let i = 0; i < 34; i++) {
+        const p = pathCurve.getPoint(i / 33);
+        const tangent = pathCurve.getTangent(i / 33);
+        p.x += Math.sin(i * 2.7) * .34;
+        p.z += Math.cos(i * 1.9) * .28;
+        p.y = terrainHeight(p.x, p.z) + .05;
+        const stone = new THREE.Mesh(geometry, materials[i % materials.length]);
+        stone.position.copy(p);
+        stone.scale.set(1.0 + (i % 3) * .12, .7, .62 + (i % 4) * .05);
+        stone.rotation.y = Math.atan2(tangent.x, tangent.z) + (i % 2 ? .13 : -.09);
+        stone.receiveShadow = true;
+        stone.castShadow = true;
+        world.add(stone);
+      }
+    }
+
+    let seed = 92871;
+    function random() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+
+    const trees = [];
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6d463c, roughness: 1, flatShading: true });
+    const stumpMat = new THREE.MeshStandardMaterial({ color: 0x8b5c48, roughness: 1, flatShading: true });
+    const leafMats = [
+      new THREE.MeshStandardMaterial({ color: 0x345b4c, roughness: .94, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x426b51, roughness: .94, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x55755a, roughness: .94, flatShading: true })
+    ];
+    const trunkGeo = new THREE.CylinderGeometry(.25, .39, 3.3, 6);
+    const stumpGeo = new THREE.CylinderGeometry(.26, .38, .48, 6);
+    const crownGeos = [
+      new THREE.ConeGeometry(1.65, 3.1, 7),
+      new THREE.ConeGeometry(1.34, 2.7, 7),
+      new THREE.ConeGeometry(1.04, 2.2, 7)
+    ];
+
+    function createTree(x, z, scale = 1) {
+      const y = terrainHeight(x, z);
+      const root = new THREE.Group();
+      root.position.set(x, y, z);
+      root.rotation.y = random() * Math.PI * 2;
+      root.scale.setScalar(scale);
+
+      const living = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.position.y = 1.65;
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
+      living.add(trunk);
+      for (let i = 0; i < 3; i++) {
+        const crown = new THREE.Mesh(crownGeos[i], leafMats[(i + Math.floor(random() * 3)) % 3]);
+        crown.position.y = 3.25 + i * 1.15;
+        crown.rotation.y = random() * Math.PI;
+        crown.castShadow = true;
+        crown.receiveShadow = true;
+        living.add(crown);
+      }
+      root.add(living);
+
+      const stump = new THREE.Mesh(stumpGeo, stumpMat);
+      stump.position.y = .24;
+      stump.castShadow = true;
+      stump.visible = false;
+      root.add(stump);
+      world.add(root);
+      trees.push({ x, z, root, living, stump, harvested: false });
+    }
+
+    function buildTrees() {
+      const clusters = [
+        [-16, -21, 12, 9], [24, -2, 13, 10], [19, 24, 13, 10],
+        [-8, 26, 13, 8], [-37, -12, 8, 7]
+      ];
+      for (const [cx, cz, rx, rz] of clusters) {
+        const count = 9;
+        for (let i = 0; i < count; i++) {
+          const angle = random() * Math.PI * 2;
+          const radius = Math.sqrt(random());
+          const x = cx + Math.cos(angle) * rx * radius;
+          const z = cz + Math.sin(angle) * rz * radius;
+          if (terrainHeight(x, z) > 2.4) createTree(x, z, .8 + random() * .35);
+        }
+      }
+    }
+
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x786b73, roughness: .96, flatShading: true });
+    function buildRocks() {
+      const geo = new THREE.DodecahedronGeometry(1, 0);
+      for (let i = 0; i < 24; i++) {
+        const angle = random() * Math.PI * 2;
+        const radius = 18 + random() * 34;
+        const x = Math.cos(angle) * radius;
+        const z = Math.sin(angle) * radius * .83;
+        if (x < -15 && z > -4 && z < 19) continue;
+        const rock = new THREE.Mesh(geo, rockMat);
+        rock.position.set(x, terrainHeight(x, z) + .2, z);
+        rock.scale.set(.45 + random() * 1.05, .38 + random() * .75, .5 + random() * .9);
+        rock.rotation.set(random(), random() * Math.PI, random() * .3);
+        rock.castShadow = true;
+        rock.receiveShadow = true;
+        world.add(rock);
+      }
+    }
+
+    const workbenchPosition = new THREE.Vector3(5.4, 0, 4.7);
+    function buildWorkbench() {
+      workbenchPosition.y = terrainHeight(workbenchPosition.x, workbenchPosition.z);
+      const group = new THREE.Group();
+      group.position.copy(workbenchPosition);
+      group.rotation.y = -.35;
+      const wood = new THREE.MeshStandardMaterial({ color: 0x76503f, roughness: .92, flatShading: true });
+      const top = new THREE.Mesh(new THREE.BoxGeometry(3.5, .28, 1.45, 2, 1, 1), wood);
+      top.position.y = 1.55;
+      top.castShadow = true;
+      top.receiveShadow = true;
+      group.add(top);
+      for (const x of [-1.25, 1.25]) {
+        for (const z of [-.45, .45]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(.17, .24, 1.5, 5), trunkMat);
+          leg.position.set(x, .75, z);
+          leg.castShadow = true;
+          group.add(leg);
+        }
+      }
+      const tool = new THREE.Mesh(new THREE.CylinderGeometry(.07, .11, 1.15, 5), new THREE.MeshStandardMaterial({ color: 0xc47a55, roughness: .7, metalness: .18, flatShading: true }));
+      tool.rotation.z = Math.PI / 2;
+      tool.position.set(.2, 1.83, 0);
+      tool.castShadow = true;
+      group.add(tool);
+      world.add(group);
+    }
+
+    function buildLandmark() {
+      const group = new THREE.Group();
+      group.position.set(23, terrainHeight(23, 27), 27);
+      const stone = new THREE.MeshStandardMaterial({ color: 0x726879, roughness: 1, flatShading: true });
+      const monolith = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 0), stone);
+      monolith.position.y = 2.2;
+      monolith.scale.set(1.25, 2.3, .75);
+      monolith.rotation.set(.08, .45, -.05);
+      monolith.castShadow = true;
+      group.add(monolith);
+      const ringGeo = new THREE.TorusGeometry(1.05, .09, 5, 18);
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshStandardMaterial({ color: 0xd58a5f, emissive: 0x5e241e, emissiveIntensity: .36, roughness: .7, flatShading: true }));
+      ring.position.set(0, 2.2, .86);
+      ring.castShadow = true;
+      group.add(ring);
+      world.add(group);
+    }
+
+    function buildParticles() {
+      const count = reducedMotion ? 18 : 58;
+      const positions = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const angle = random() * Math.PI * 2;
+        const radius = 8 + random() * 38;
+        const x = Math.cos(angle) * radius;
+        const z = Math.sin(angle) * radius * .75;
+        positions[i * 3] = x;
+        positions[i * 3 + 1] = terrainHeight(x, z) + 1.2 + random() * 3.4;
+        positions[i * 3 + 2] = z;
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const material = new THREE.PointsMaterial({ color: 0xffc777, size: .12, transparent: true, opacity: .56, depthWrite: false, sizeAttenuation: true });
+      const particles = new THREE.Points(geometry, material);
+      world.add(particles);
+      return particles;
+    }
+
+    buildSky();
+    buildTerrain();
+    const waterMaterial = buildWater();
+    buildPath();
+    buildTrees();
+    buildRocks();
+    buildWorkbench();
+    buildLandmark();
+    const fireflies = buildParticles();
+
+    const hemi = new THREE.HemisphereLight(0xe6b4ac, 0x42503f, 2.2);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffc68e, 4.1);
+    sun.position.set(-44, 31, -40);
+    sun.target.position.set(0, 0, 0);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -57;
+    sun.shadow.camera.right = 57;
+    sun.shadow.camera.top = 57;
+    sun.shadow.camera.bottom = -57;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 130;
+    sun.shadow.bias = -.0007;
+    sun.shadow.normalBias = .04;
+    scene.add(sun, sun.target);
+
+    const player = {
+      position: new THREE.Vector3(15, 0, -22),
+      velocity: new THREE.Vector3(),
+      // Start facing inward so the island, trees, and stone path establish the world immediately.
+      yaw: 2.55,
+      pitch: -.14,
+      fly: false,
+      eye: 1.7,
+      bob: 0,
+      moving: false
+    };
+    player.position.y = terrainHeight(player.position.x, player.position.z) + player.eye;
+
+    const keys = new Set();
+    let dragging = false;
+    let pointerId = null;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+    let craftOpen = false;
+    const inventory = { timber: 0, resin: 0 };
+    const recipes = {
+      marker: { timber: 2, resin: 0 },
+      bowl: { timber: 3, resin: 1 },
+      seat: { timber: 4, resin: 0 }
+    };
+
+    function updateInventory() {
+      els.timber.textContent = inventory.timber;
+      els.resin.textContent = inventory.resin;
+      for (const button of document.querySelectorAll('.recipe')) {
+        const recipe = recipes[button.dataset.recipe];
+        button.disabled = inventory.timber < recipe.timber || inventory.resin < recipe.resin;
+      }
+    }
+
+    let toastTimer;
+    function announce(message) {
+      els.toast.textContent = message;
+      els.toast.classList.add('visible');
+      els.live.textContent = message;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => els.toast.classList.remove('visible'), 2200);
+    }
+
+    function nearestTree() {
+      let nearest = null;
+      let distance = Infinity;
+      for (const tree of trees) {
+        if (tree.harvested) continue;
+        const d = Math.hypot(player.position.x - tree.x, player.position.z - tree.z);
+        if (d < distance) { distance = d; nearest = tree; }
+      }
+      return distance < 4.2 ? nearest : null;
+    }
+
+    function harvest() {
+      if (craftOpen) return;
+      const tree = nearestTree();
+      if (!tree) {
+        announce('Move closer to a cedar tree to harvest it.');
+        return;
+      }
+      tree.harvested = true;
+      tree.living.visible = false;
+      tree.stump.visible = true;
+      inventory.timber += 2;
+      inventory.resin += 1;
+      updateInventory();
+      announce('Harvested 2 timber and 1 resin.');
+    }
+
+    function isNearWorkbench() {
+      return Math.hypot(player.position.x - workbenchPosition.x, player.position.z - workbenchPosition.z) < 5.2;
+    }
+
+    function setCraftOpen(open) {
+      if (open && !isNearWorkbench()) {
+        announce('Find the workbench beside the stone path to craft.');
+        return;
+      }
+      craftOpen = open;
+      els.craft.hidden = !open;
+      keys.clear();
+      if (open) {
+        updateInventory();
+        requestAnimationFrame(() => document.querySelector('.recipe:not(:disabled)')?.focus() || els.craftClose.focus());
+      } else {
+        canvas.focus({ preventScroll: true });
+      }
+    }
+
+    function makeCraftedObject(type, x, z, yaw) {
+      const y = terrainHeight(x, z);
+      const group = new THREE.Group();
+      group.position.set(x, y, z);
+      group.rotation.y = yaw;
+      const wood = new THREE.MeshStandardMaterial({ color: 0x754b3e, roughness: .94, flatShading: true });
+      const amber = new THREE.MeshStandardMaterial({ color: 0xda8559, emissive: 0x5b221d, emissiveIntensity: .38, roughness: .72, flatShading: true });
+      const stone = new THREE.MeshStandardMaterial({ color: 0x72656c, roughness: 1, flatShading: true });
+      const add = (mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh; };
+
+      if (type === 'marker') {
+        const post = add(new THREE.Mesh(new THREE.CylinderGeometry(.13, .2, 2.4, 6), wood));
+        post.position.y = 1.2;
+        const face = add(new THREE.Mesh(new THREE.OctahedronGeometry(.48, 0), amber));
+        face.position.set(0, 2.05, 0);
+        face.scale.set(1, .72, .32);
+      } else if (type === 'bowl') {
+        for (let i = 0; i < 7; i++) {
+          const a = i / 7 * Math.PI * 2;
+          const pebble = add(new THREE.Mesh(new THREE.DodecahedronGeometry(.32, 0), stone));
+          pebble.position.set(Math.cos(a) * .62, .23, Math.sin(a) * .62);
+          pebble.scale.y = .7;
+        }
+        const bowl = add(new THREE.Mesh(new THREE.CylinderGeometry(.54, .35, .28, 8), wood));
+        bowl.position.y = .45;
+        const flame = add(new THREE.Mesh(new THREE.ConeGeometry(.3, .85, 6), amber));
+        flame.position.y = 1.0;
+        flame.scale.z = .62;
+      } else {
+        for (const px of [-.8, .8]) {
+          const support = add(new THREE.Mesh(new THREE.CylinderGeometry(.2, .29, .72, 6), wood));
+          support.position.set(px, .36, 0);
+        }
+        const plank = add(new THREE.Mesh(new THREE.BoxGeometry(2.25, .25, .78, 3, 1, 1), wood));
+        plank.position.y = .78;
+      }
+      world.add(group);
+    }
+
+    function craft(type) {
+      const recipe = recipes[type];
+      if (!recipe || inventory.timber < recipe.timber || inventory.resin < recipe.resin) return;
+      inventory.timber -= recipe.timber;
+      inventory.resin -= recipe.resin;
+      const distance = 2.35;
+      const x = THREE.MathUtils.clamp(player.position.x - Math.sin(player.yaw) * distance, -52, 52);
+      const z = THREE.MathUtils.clamp(player.position.z - Math.cos(player.yaw) * distance, -47, 47);
+      makeCraftedObject(type, x, z, player.yaw);
+      updateInventory();
+      setCraftOpen(false);
+      announce(`${type === 'marker' ? 'Path marker' : type === 'bowl' ? 'Fire bowl' : 'Canopy seat'} placed on the island.`);
+    }
+
+    document.querySelectorAll('.recipe').forEach(button => button.addEventListener('click', () => craft(button.dataset.recipe)));
+    els.craftClose.addEventListener('click', () => setCraftOpen(false));
+
+    canvas.addEventListener('pointerdown', event => {
+      if (craftOpen) return;
+      dragging = true;
+      pointerId = event.pointerId;
+      lastPointerX = event.clientX;
+      lastPointerY = event.clientY;
+      canvas.setPointerCapture(pointerId);
+      canvas.classList.add('dragging');
+      canvas.focus({ preventScroll: true });
+    });
+
+    canvas.addEventListener('pointermove', event => {
+      if (!dragging || event.pointerId !== pointerId) return;
+      const dx = event.clientX - lastPointerX;
+      const dy = event.clientY - lastPointerY;
+      lastPointerX = event.clientX;
+      lastPointerY = event.clientY;
+      player.yaw -= dx * .0041;
+      player.pitch = THREE.MathUtils.clamp(player.pitch - dy * .0034, -1.18, 1.18);
+    });
+
+    function stopDrag(event) {
+      if (event.pointerId !== pointerId) return;
+      dragging = false;
+      pointerId = null;
+      canvas.classList.remove('dragging');
+    }
+    canvas.addEventListener('pointerup', stopDrag);
+    canvas.addEventListener('pointercancel', stopDrag);
+
+    addEventListener('keydown', event => {
+      if (craftOpen) {
+        if (event.code === 'Escape' || event.code === 'KeyC') { event.preventDefault(); setCraftOpen(false); }
+        return;
+      }
+      if (['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.code)) event.preventDefault();
+      if (event.code === 'KeyE' && !event.repeat) harvest();
+      else if (event.code === 'KeyC' && !event.repeat) setCraftOpen(true);
+      else if (event.code === 'KeyF' && !event.repeat) {
+        player.fly = !player.fly;
+        player.velocity.set(0, 0, 0);
+        els.mode.textContent = player.fly ? 'Free-fly' : 'Walk';
+        announce(player.fly ? 'Free-fly enabled. Space rises and Shift descends.' : 'Walking mode enabled.');
+      }
+      keys.add(event.code);
+    });
+
+    addEventListener('keyup', event => keys.delete(event.code));
+    addEventListener('blur', () => { keys.clear(); dragging = false; canvas.classList.remove('dragging'); });
+
+    setTimeout(() => els.controls.classList.add('hidden'), reducedMotion ? 5000 : 5200);
+
+    function updatePlayer(dt, elapsed) {
+      if (craftOpen) return;
+      const forwardInput = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+      const strafeInput = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+      if (keys.has('ArrowLeft')) player.yaw += dt * 1.25;
+      if (keys.has('ArrowRight')) player.yaw -= dt * 1.25;
+      if (keys.has('ArrowUp')) player.pitch = Math.min(1.18, player.pitch + dt * .8);
+      if (keys.has('ArrowDown')) player.pitch = Math.max(-1.18, player.pitch - dt * .8);
+
+      const length = Math.hypot(forwardInput, strafeInput) || 1;
+      const f = forwardInput / length;
+      const s = strafeInput / length;
+      const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+      const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+      const wish = forward.multiplyScalar(f).add(right.multiplyScalar(s));
+      const hasInput = forwardInput !== 0 || strafeInput !== 0;
+      const acceleration = player.fly ? 10.2 : 15.5;
+      player.velocity.x += wish.x * acceleration * dt;
+      player.velocity.z += wish.z * acceleration * dt;
+      if (player.fly) {
+        const vertical = (keys.has('Space') ? 1 : 0) - ((keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 1 : 0);
+        player.velocity.y += vertical * 7.5 * dt;
+      }
+      const friction = Math.exp(-(hasInput ? 4.1 : 6.2) * dt);
+      player.velocity.x *= friction;
+      player.velocity.z *= friction;
+      if (player.fly) player.velocity.y *= Math.exp(-4.8 * dt);
+      const maxSpeed = player.fly ? 4.2 : 5.35;
+      const horizontalSpeed = Math.hypot(player.velocity.x, player.velocity.z);
+      if (horizontalSpeed > maxSpeed) {
+        const ratio = maxSpeed / horizontalSpeed;
+        player.velocity.x *= ratio;
+        player.velocity.z *= ratio;
+      }
+
+      player.position.addScaledVector(player.velocity, dt);
+      const radius = Math.sqrt((player.position.x * player.position.x) / (54 * 54) + (player.position.z * player.position.z) / (49 * 49));
+      if (radius > 1) {
+        player.position.x /= radius;
+        player.position.z /= radius;
+        player.velocity.x *= .3;
+        player.velocity.z *= .3;
+      }
+      const ground = terrainHeight(player.position.x, player.position.z) + player.eye;
+      if (player.fly) {
+        player.position.y = THREE.MathUtils.clamp(player.position.y, ground, ground + 15);
+      } else {
+        player.position.y = THREE.MathUtils.lerp(player.position.y, ground, 1 - Math.exp(-16 * dt));
+        player.velocity.y = 0;
+      }
+
+      player.moving = horizontalSpeed > .16;
+      const bobAmount = reducedMotion || player.fly ? 0 : Math.min(horizontalSpeed / maxSpeed, 1) * .035;
+      player.bob = Math.sin(elapsed * 9.4) * bobAmount;
+      camera.position.copy(player.position);
+      camera.position.y += player.bob;
+      camera.rotation.set(player.pitch, player.yaw, 0);
+    }
+
+    function compassHeading() {
+      const degrees = ((-THREE.MathUtils.radToDeg(player.yaw) % 360) + 360) % 360;
+      const directions = ['N','NE','E','SE','S','SW','W','NW'];
+      return `${directions[Math.round(degrees / 45) % 8]} ${Math.round(degrees).toString().padStart(3, '0')}`;
+    }
+
+    const map = els.minimap.getContext('2d');
+    function drawMinimap() {
+      const w = els.minimap.width;
+      const h = els.minimap.height;
+      const sx = w / 132;
+      const sz = h / 112;
+      map.clearRect(0, 0, w, h);
+      map.fillStyle = 'rgba(28, 22, 39, .82)';
+      map.fillRect(0, 0, w, h);
+      map.save();
+      map.translate(w / 2, h / 2);
+      map.scale(sx, sz);
+
+      map.fillStyle = 'rgba(243, 163, 92, .08)';
+      map.strokeStyle = 'rgba(243, 163, 92, .52)';
+      map.lineWidth = 1.4 / sx;
+      map.beginPath();
+      map.ellipse(0, 0, 58, 52, 0, 0, Math.PI * 2);
+      map.fill(); map.stroke();
+
+      map.fillStyle = 'rgba(243, 163, 92, .12)';
+      map.beginPath();
+      map.ellipse(-27, 7, 15.5, 10.4, 0, 0, Math.PI * 2);
+      map.fill();
+
+      map.strokeStyle = 'rgba(243, 163, 92, .34)';
+      map.lineWidth = 2.1 / sx;
+      map.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const p = pathCurve.getPoint(i / 24);
+        if (i === 0) map.moveTo(p.x, p.z); else map.lineTo(p.x, p.z);
+      }
+      map.stroke();
+
+      map.fillStyle = 'rgba(243, 163, 92, .28)';
+      for (const tree of trees) {
+        if (tree.harvested) continue;
+        map.beginPath(); map.arc(tree.x, tree.z, .75, 0, Math.PI * 2); map.fill();
+      }
+      map.fillStyle = 'rgba(243, 163, 92, .58)';
+      map.fillRect(workbenchPosition.x - 1, workbenchPosition.z - 1, 2, 2);
+
+      map.translate(player.position.x, player.position.z);
+      map.rotate(-player.yaw);
+      map.fillStyle = '#f3a35c';
+      map.beginPath();
+      map.moveTo(0, -4.2); map.lineTo(2.6, 3.1); map.lineTo(0, 2); map.lineTo(-2.6, 3.1); map.closePath();
+      map.fill();
+      map.restore();
+    }
+
+    function updatePrompt() {
+      const tree = nearestTree();
+      let html = '';
+      if (tree) html = '<span class="key">E</span> Harvest cedar';
+      else if (isNearWorkbench()) html = '<span class="key">C</span> Open workbench';
+      els.prompt.innerHTML = html;
+      els.prompt.classList.toggle('visible', Boolean(html) && !craftOpen);
+    }
+
+    let fpsFrames = 0;
+    let fpsTime = 0;
+    function animate() {
+      const dt = Math.min(clock.getDelta(), .05);
+      const elapsed = clock.elapsedTime;
+      updatePlayer(dt, elapsed);
+      waterMaterial.uniforms.time.value = elapsed;
+      if (!reducedMotion) {
+        fireflies.rotation.y = Math.sin(elapsed * .07) * .08;
+        fireflies.position.y = Math.sin(elapsed * .42) * .08;
+      }
+      updatePrompt();
+      els.compass.textContent = compassHeading();
+      drawMinimap();
+      renderer.render(scene, camera);
+
+      fpsFrames++;
+      fpsTime += dt;
+      if (fpsTime >= 1) {
+        els.fps.textContent = Math.round(fpsFrames / fpsTime);
+        fpsFrames = 0;
+        fpsTime = 0;
+      }
+    }
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
+      renderer.setSize(innerWidth, innerHeight, false);
+    });
+
+    updateInventory();
+    canvas.focus({ preventScroll: true });
+    renderer.setAnimationLoop(animate);
+  </script>
+</body>
+</html>

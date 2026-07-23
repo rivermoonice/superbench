@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The 9-to-5 — Office Life Simulator</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <div id="hud-top-right">
+      <div id="fps">FPS: --</div>
+      <div id="tasks-done">Tasks: 0</div>
+      <div id="sim-time">9:00 AM</div>
+    </div>
+    <svg id="office" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid meet">
+      <g id="floor"></g>
+      <g id="zones"></g>
+      <g id="furniture"></g>
+      <g id="resources"></g>
+      <g id="characters"></g>
+    </svg>
+    <div id="controls-bar">
+      <button id="btn-emergency" class="control-btn">Emergency Meeting</button>
+      <button id="btn-lunch" class="control-btn">Lunch Break</button>
+      <div id="space-hint">SPACE: pause · R: reset</div>
+    </div>
+  </div>
+  <script src="js/simulation.js"></script>
+</body>
+</html>

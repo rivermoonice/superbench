@@ -1,0 +1,13 @@
+{
+  "benchmark": "universe-simulator",
+  "model": { "name": "Kimi K3", "provider": "Moonshot AI", "version": "3" },
+  "run": { "id": "2026-07-16-kimik3-01", "date": "2026-07-16" },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 3, "bytes": 644971 },
+  "warnings": [
+    "Orbit distances and body sizes are compressed for readability (stated in the HUD); orbital periods and axial tilts keep true relative values.",
+    "The two comets use shortened, artistic orbital periods so their tails are visible in a normal session.",
+    "Under prefers-reduced-motion the simulation starts paused and ambient pulsing is disabled; all controls remain fully functional."
+  ]
+}

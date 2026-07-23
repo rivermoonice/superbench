@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#171d1f" />
+    <title>Petri Dish — Emergent Life Simulation</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --page: #111618;
+        --page-glow: #222c2e;
+        --panel: rgba(28, 36, 38, 0.94);
+        --panel-strong: #202a2c;
+        --surface: #202b2d;
+        --surface-deep: #131a1c;
+        --border: #3b4a4c;
+        --border-soft: rgba(204, 227, 219, 0.11);
+        --ink: #e3ece5;
+        --muted: #96a4a2;
+        --dim: #687878;
+        --prey: #a8e06f;
+        --predator: #ec7869;
+        --food: #e5eee0;
+        --focus: #d7eda2;
+      }
+
+      * { box-sizing: border-box; }
+
+      html { min-width: 300px; background: var(--page); }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 42% 32%, var(--page-glow) 0, transparent 48%),
+          var(--page);
+        color: var(--ink);
+        font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      button, input { font: inherit; }
+
+      button {
+        appearance: none;
+        border: 1px solid #506164;
+        border-radius: 8px;
+        background: #2b3739;
+        color: var(--ink);
+        cursor: pointer;
+        min-height: 42px;
+        padding: 9px 12px;
+        text-align: left;
+        transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+      }
+
+      button:hover { background: #344244; border-color: #789092; }
+      button:active { transform: translateY(1px); }
+      button:focus-visible, input:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+      }
+
+      main {
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 276px;
+        gap: 22px;
+        align-items: center;
+        padding: 22px;
+      }
+
+      .stage {
+        position: relative;
+        min-height: min(760px, calc(100vh - 44px));
+        display: grid;
+        place-items: center;
+      }
+
+      .dish-wrap {
+        width: min(74vh, 78vw, 720px);
+        aspect-ratio: 1;
+        padding: 12px;
+        border: 1px solid #6b7c7d;
+        border-radius: 50%;
+        background: #263134;
+        box-shadow: 0 0 0 10px rgba(229, 244, 234, 0.025), 0 24px 70px rgba(0, 0, 0, 0.36);
+      }
+
+      #dish {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+      }
+
+      .fps-hud, .count-hud {
+        position: absolute;
+        z-index: 2;
+        color: var(--muted);
+        letter-spacing: 0.03em;
+      }
+
+      .fps-hud { top: 5px; right: 4px; }
+      .count-hud { bottom: 5px; left: 4px; }
+      .fps-hud strong, .count-hud strong { color: var(--ink); }
+
+      .chart-card {
+        position: absolute;
+        top: 30px;
+        right: 14px;
+        width: min(260px, 35vw);
+        min-width: 205px;
+        padding: 10px 10px 8px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: rgba(13, 18, 19, 0.92);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.19);
+      }
+
+      .chart-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 0 1px 6px;
+        color: #b4c0ba;
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .chart-key { display: flex; gap: 9px; letter-spacing: 0; text-transform: none; }
+      .key { display: inline-flex; align-items: center; gap: 4px; }
+      .key::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+      .key.prey { color: var(--prey); }
+      .key.predator { color: var(--predator); }
+
+      #chart { display: block; width: 100%; height: auto; }
+
+      .control-panel {
+        padding: 20px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--panel);
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.18);
+      }
+
+      .eyebrow {
+        color: #9eb2ae;
+        font-size: 10px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 8px 0 10px;
+        color: #f1eadc;
+        font: 500 30px/1.05 Georgia, "Times New Roman", serif;
+      }
+
+      .intro { margin: 0 0 18px; color: var(--muted); }
+
+      .stats {
+        margin-bottom: 14px;
+        border-top: 1px solid var(--border-soft);
+      }
+
+      .stat {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--border-soft);
+      }
+
+      .stat strong { color: #eef4ec; font-weight: 600; }
+      .prey-text { color: var(--prey) !important; }
+      .predator-text { color: var(--predator) !important; }
+
+      .control-panel button { width: 100%; margin-top: 8px; }
+      .button-count { float: right; color: #becac0; }
+
+      .speed-label {
+        display: flex;
+        justify-content: space-between;
+        margin: 20px 0 4px;
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.08em;
+      }
+
+      .speed-value { color: var(--ink); letter-spacing: 0; }
+
+      input[type="range"] {
+        width: 100%;
+        margin: 5px 0 1px;
+        accent-color: var(--prey);
+        cursor: pointer;
+      }
+
+      .legend {
+        margin: 19px 0 0;
+        color: var(--dim);
+        font-size: 11px;
+      }
+
+      .sr-status {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      @media (prefers-color-scheme: light) {
+        :root {
+          color-scheme: light;
+          --page: #e8eee8;
+          --page-glow: #d1ddd3;
+          --panel: rgba(246, 249, 244, 0.96);
+          --border: #a9b8ad;
+          --border-soft: rgba(48, 68, 55, 0.14);
+          --ink: #26342d;
+          --muted: #65756c;
+          --dim: #75857a;
+          --surface: #d9e6d8;
+          --surface-deep: #eff5ed;
+          --focus: #587e3c;
+        }
+        .control-panel { box-shadow: 0 18px 42px rgba(44, 67, 51, 0.12); }
+        button { background: #e4ece3; color: var(--ink); }
+        button:hover { background: #d8e5d7; border-color: #708d78; }
+        h1 { color: #324335; }
+        .dish-wrap { background: #d5e1d5; border-color: #819588; box-shadow: 0 0 0 10px rgba(49, 81, 56, 0.06), 0 24px 70px rgba(48, 68, 53, 0.16); }
+        .chart-card { background: rgba(25, 36, 31, 0.94); }
+      }
+
+      @media (max-width: 900px) {
+        main { grid-template-columns: 1fr; padding: 14px; }
+        .stage { min-height: min(78vw, 680px); }
+        .dish-wrap { width: min(74vh, 82vw, 680px); }
+        .control-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+        .control-panel > :is(.eyebrow, h1, .intro, .stats, .legend) { grid-column: 1 / -1; }
+        .control-panel button { margin-top: 8px; }
+        .speed-label, input[type="range"] { grid-column: 1 / -1; }
+      }
+
+      @media (max-width: 580px) {
+        main { padding: 10px; gap: 10px; }
+        .stage { min-height: 66vw; }
+        .dish-wrap { width: min(86vw, 560px); padding: 8px; }
+        .chart-card { top: 8px; right: 8px; width: 45vw; min-width: 176px; padding: 7px; }
+        .chart-heading { font-size: 9px; }
+        .chart-key { gap: 5px; }
+        .control-panel { display: block; padding: 16px; }
+        .control-panel button { margin-top: 8px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="stage" aria-label="Petri dish simulation">
+        <div class="fps-hud" aria-live="polite">FPS <strong id="fps">--</strong></div>
+        <div class="dish-wrap">
+          <canvas id="dish" width="720" height="720" role="img" aria-label="Animated petri dish containing green prey, red predators, and food particles"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-heading">
+            <span>Population / 60 sec</span>
+            <span class="chart-key" aria-hidden="true"><span class="key prey">prey</span><span class="key predator">predators</span></span>
+          </div>
+          <canvas id="chart" width="480" height="170" role="img" aria-label="Live population chart for the last 60 seconds"></canvas>
+        </div>
+        <div class="count-hud" aria-live="polite">Agents <strong>Prey: <span id="hudPrey">30</span> · Predators: <span id="hudPredators">5</span></strong></div>
+      </section>
+
+      <aside class="control-panel" aria-label="Simulation controls">
+        <div class="eyebrow">closed ecosystem / observer controls</div>
+        <h1>Petri Dish</h1>
+        <p class="intro">Watch simple rules become a living balance. Food enters at the edge; everything else is negotiation.</p>
+
+        <div class="stats" aria-label="Current population">
+          <div class="stat"><span>PREY</span><strong class="prey-text" id="preyCount">30</strong></div>
+          <div class="stat"><span>PREDATORS</span><strong class="predator-text" id="predatorCount">5</strong></div>
+          <div class="stat"><span>FOOD PARTICLES</span><strong id="foodCount">0</strong></div>
+        </div>
+
+        <button id="addPrey" type="button">＋ Add prey <span class="button-count" id="preyButtonCount">30</span></button>
+        <button id="addPredator" type="button">＋ Add predator <span class="button-count" id="predatorButtonCount">5</span></button>
+        <button id="pause" type="button" aria-pressed="false">Ⅱ Pause</button>
+
+        <label class="speed-label" for="speed"><span>SIMULATION SPEED</span><span class="speed-value" id="speedValue">1×</span></label>
+        <input id="speed" type="range" min="0.25" max="4" step="0.25" value="1" aria-label="Simulation speed from 0.25 to 4 times" />
+
+        <button id="reset" type="button">↺ Reset dish</button>
+        <p class="legend"><span class="prey-text">Prey</span> seek dim food and multiply when well-fed. <span class="predator-text">Predators</span> stalk, eat, reproduce, or run out of energy.</p>
+        <p id="status" class="sr-status" aria-live="polite"></p>
+      </aside>
+    </main>
+
+    <script>
+      (() => {
+        'use strict';
+
+        const dish = document.querySelector('#dish');
+        const ctx = dish.getContext('2d', { alpha: false });
+        const chart = document.querySelector('#chart');
+        const chartCtx = chart.getContext('2d');
+        const texture = document.createElement('canvas');
+        const textureCtx = texture.getContext('2d');
+        const cx = dish.width / 2;
+        const cy = dish.height / 2;
+        const dishRadius = dish.width * 0.465;
+        const chartWidth = chart.width;
+        const chartHeight = chart.height;
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+        let prey = [];
+        let predators = [];
+        let food = [];
+        let history = [];
+        let paused = false;
+        let speed = 1;
+        let simulationTime = 0;
+        let lastFrame = performance.now();
+        let frameCount = 0;
+        let fpsClock = lastFrame;
+        let sampleClock = 0;
+        let chartClock = 0;
+        let renderClock = 0;
+
+        const randomBetween = (min, max) => min + Math.random() * (max - min);
+        const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+        function makeTexture() {
+          texture.width = dish.width;
+          texture.height = dish.height;
+          textureCtx.fillStyle = '#243033';
+          textureCtx.fillRect(0, 0, texture.width, texture.height);
+          for (let i = 0; i < 520; i += 1) {
+            const angle = Math.random() * Math.PI * 2;
+            const distance = Math.sqrt(Math.random()) * (dishRadius - 5);
+            const x = cx + Math.cos(angle) * distance;
+            const y = cy + Math.sin(angle) * distance;
+            const size = randomBetween(0.6, 2.8);
+            textureCtx.fillStyle = `rgba(210, 232, 220, ${randomBetween(0.012, 0.055)})`;
+            textureCtx.fillRect(x, y, size, size);
+          }
+          for (let i = 0; i < 90; i += 1) {
+            const angle = Math.random() * Math.PI * 2;
+            const distance = Math.sqrt(Math.random()) * (dishRadius - 12);
+            textureCtx.fillStyle = 'rgba(18, 27, 29, 0.06)';
+            textureCtx.beginPath();
+            textureCtx.arc(cx + Math.cos(angle) * distance, cy + Math.sin(angle) * distance, randomBetween(1, 5), 0, Math.PI * 2);
+            textureCtx.fill();
+          }
+        }
+
+        function randomPosition(padding = 16) {
+          const angle = Math.random() * Math.PI * 2;
+          const distance = Math.sqrt(Math.random()) * (dishRadius - padding);
+          return { x: cx + Math.cos(angle) * distance, y: cy + Math.sin(angle) * distance };
+        }
+
+        function createAgent(kind, x, y) {
+          return {
+            kind,
+            x,
+            y,
+            vx: randomBetween(-0.8, 0.8),
+            vy: randomBetween(-0.8, 0.8),
+            energy: kind === 'prey' ? randomBetween(4, 8) : randomBetween(10, 16),
+            age: Math.random() * 9,
+          };
+        }
+
+        function addAgents(kind, amount) {
+          const group = kind === 'prey' ? prey : predators;
+          for (let i = 0; i < amount; i += 1) {
+            const position = randomPosition(kind === 'prey' ? 16 : 20);
+            group.push(createAgent(kind, position.x, position.y));
+          }
+          updateHud();
+        }
+
+        function addFoodAtEdge() {
+          if (food.length >= 100 || Math.random() > 0.8) return;
+          const angle = Math.random() * Math.PI * 2;
+          const distance = dishRadius - 8;
+          food.push({
+            x: cx + Math.cos(angle) * distance,
+            y: cy + Math.sin(angle) * distance,
+            life: randomBetween(34, 58),
+          });
+        }
+
+        function resetSimulation() {
+          prey = [];
+          predators = [];
+          food = [];
+          history = [];
+          simulationTime = 0;
+          sampleClock = 0;
+          chartClock = 0;
+          renderClock = 0;
+          addAgents('prey', 30);
+          addAgents('predator', 5);
+          for (let i = 0; i < 36; i += 1) {
+            const position = randomPosition(12);
+            food.push({ x: position.x, y: position.y, life: randomBetween(18, 48) });
+          }
+          history.push({ time: 0, prey: prey.length, predators: predators.length });
+          drawChart();
+          updateHud();
+          document.querySelector('#status').textContent = 'Simulation reset to 30 prey and 5 predators.';
+        }
+
+        function steer(agent, targetX, targetY, strength) {
+          const dx = targetX - agent.x;
+          const dy = targetY - agent.y;
+          const distance = Math.hypot(dx, dy) || 1;
+          agent.vx += (dx / distance) * strength;
+          agent.vy += (dy / distance) * strength;
+        }
+
+        function keepInside(agent, radius, dt) {
+          const dx = agent.x - cx;
+          const dy = agent.y - cy;
+          const distance = Math.hypot(dx, dy) || 1;
+          const edge = dishRadius - radius;
+          if (distance > edge) {
+            const nx = dx / distance;
+            const ny = dy / distance;
+            agent.x = cx + nx * edge;
+            agent.y = cy + ny * edge;
+            const outwardVelocity = agent.vx * nx + agent.vy * ny;
+            if (outwardVelocity > 0) {
+              agent.vx -= outwardVelocity * 1.45 * nx;
+              agent.vy -= outwardVelocity * 1.45 * ny;
+            }
+            agent.vx -= nx * dt * 8;
+            agent.vy -= ny * dt * 8;
+          }
+        }
+
+        function moveAgent(agent, dt, radius, maxSpeed) {
+          agent.vx *= Math.pow(0.992, dt * 60);
+          agent.vy *= Math.pow(0.992, dt * 60);
+          const velocity = Math.hypot(agent.vx, agent.vy) || 1;
+          if (velocity > maxSpeed) {
+            agent.vx = (agent.vx / velocity) * maxSpeed;
+            agent.vy = (agent.vy / velocity) * maxSpeed;
+          }
+          agent.x += agent.vx * dt * 26;
+          agent.y += agent.vy * dt * 26;
+          keepInside(agent, radius, dt);
+          agent.age += dt;
+        }
+
+        function updatePrey(dt) {
+          const nextPrey = [];
+          for (let i = 0; i < prey.length; i += 1) {
+            const agent = prey[i];
+            let closestFood = null;
+            let closestFoodDistance = Infinity;
+            for (const morsel of food) {
+              const distance = (morsel.x - agent.x) ** 2 + (morsel.y - agent.y) ** 2;
+              if (distance < closestFoodDistance) {
+                closestFood = morsel;
+                closestFoodDistance = distance;
+              }
+            }
+            if (closestFood && closestFoodDistance < 25000) steer(agent, closestFood.x, closestFood.y, 0.018);
+
+            let flockX = 0;
+            let flockY = 0;
+            let neighbors = 0;
+            for (let j = 0; j < prey.length; j += 1) {
+              if (i === j) continue;
+              const other = prey[j];
+              const dx = other.x - agent.x;
+              const dy = other.y - agent.y;
+              if (Math.abs(dx) < 55 && Math.abs(dy) < 55) {
+                flockX += dx;
+                flockY += dy;
+                neighbors += 1;
+              }
+            }
+            if (neighbors) {
+              agent.vx += (flockX / neighbors) * 0.0011;
+              agent.vy += (flockY / neighbors) * 0.0011;
+            }
+            agent.vx += randomBetween(-0.014, 0.014);
+            agent.vy += randomBetween(-0.014, 0.014);
+            agent.energy -= dt * 0.11;
+            moveAgent(agent, dt, 8, 2.1);
+
+            for (let f = food.length - 1; f >= 0; f -= 1) {
+              if (Math.hypot(food[f].x - agent.x, food[f].y - agent.y) < 10) {
+                agent.energy += 2.4;
+                food.splice(f, 1);
+                break;
+              }
+            }
+
+            if (agent.energy > 10 && prey.length + nextPrey.length < 220) {
+              agent.energy -= 4.5;
+              nextPrey.push(createAgent('prey', agent.x + randomBetween(-8, 8), agent.y + randomBetween(-8, 8)));
+            }
+          }
+          prey.push(...nextPrey);
+        }
+
+        function updatePredators(dt) {
+          const newborns = [];
+          for (let i = predators.length - 1; i >= 0; i -= 1) {
+            const agent = predators[i];
+            let target = null;
+            let targetDistance = Infinity;
+            for (const candidate of prey) {
+              const distance = (candidate.x - agent.x) ** 2 + (candidate.y - agent.y) ** 2;
+              if (distance < targetDistance) {
+                target = candidate;
+                targetDistance = distance;
+              }
+            }
+            if (target) steer(agent, target.x, target.y, 0.034);
+            else {
+              agent.vx += randomBetween(-0.019, 0.019);
+              agent.vy += randomBetween(-0.019, 0.019);
+            }
+            agent.energy -= dt * 0.2;
+            moveAgent(agent, dt, 13, 1.55);
+
+            for (let p = prey.length - 1; p >= 0; p -= 1) {
+              if (Math.hypot(prey[p].x - agent.x, prey[p].y - agent.y) < 14) {
+                agent.energy += 6.5;
+                prey.splice(p, 1);
+                break;
+              }
+            }
+
+            if (agent.energy > 22 && predators.length + newborns.length < 32) {
+              agent.energy -= 9;
+              newborns.push(createAgent('predator', agent.x + randomBetween(-12, 12), agent.y + randomBetween(-12, 12)));
+            }
+            if (agent.energy <= 0) predators.splice(i, 1);
+          }
+          predators.push(...newborns);
+        }
+
+        function updateSimulation(dt) {
+          addFoodAtEdge();
+          for (const morsel of food) morsel.life -= dt;
+          food = food.filter((morsel) => morsel.life > 0);
+          updatePrey(dt);
+          updatePredators(dt);
+        }
+
+        function drawAgentTrail(agent, length, color) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(agent.x, agent.y);
+          ctx.lineTo(agent.x - agent.vx * length, agent.y - agent.vy * length);
+          ctx.stroke();
+        }
+
+        function drawDish() {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, dishRadius, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.fillStyle = '#243033';
+          ctx.fillRect(0, 0, dish.width, dish.height);
+          ctx.globalAlpha = 0.24;
+          ctx.drawImage(texture, 0, 0);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = 'rgba(19, 28, 30, 0.18)';
+          ctx.fillRect(0, 0, dish.width, dish.height);
+
+          for (const morsel of food) {
+            ctx.fillStyle = `rgba(229, 238, 224, ${clamp(morsel.life / 40, 0.18, 0.72)})`;
+            ctx.beginPath();
+            ctx.arc(morsel.x, morsel.y, 2.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          for (const agent of prey) {
+            drawAgentTrail(agent, 8, 'rgba(168, 224, 111, 0.18)');
+            ctx.fillStyle = '#a8e06f';
+            ctx.beginPath();
+            ctx.arc(agent.x, agent.y, 3.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          for (const agent of predators) {
+            drawAgentTrail(agent, 13, 'rgba(236, 120, 105, 0.2)');
+            ctx.fillStyle = '#ec7869';
+            ctx.beginPath();
+            ctx.arc(agent.x, agent.y, 6.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffd7aa';
+            ctx.beginPath();
+            ctx.arc(agent.x + 2, agent.y - 2, 1.45, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+          ctx.strokeStyle = '#718486';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, dishRadius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        function smoothLine(points, key, maxValue, color) {
+          if (points.length < 2) return;
+          chartCtx.strokeStyle = color;
+          chartCtx.lineWidth = 3;
+          chartCtx.lineJoin = 'round';
+          chartCtx.lineCap = 'round';
+          chartCtx.beginPath();
+          const xFor = (index) => 16 + (index / (points.length - 1)) * (chartWidth - 25);
+          const yFor = (point) => chartHeight - 15 - (point[key] / maxValue) * (chartHeight - 31);
+          chartCtx.moveTo(xFor(0), yFor(points[0]));
+          for (let i = 1; i < points.length; i += 1) {
+            const previousX = xFor(i - 1);
+            const currentX = xFor(i);
+            const previousY = yFor(points[i - 1]);
+            const currentY = yFor(points[i]);
+            const middleX = (previousX + currentX) / 2;
+            chartCtx.quadraticCurveTo(middleX, previousY, middleX, (previousY + currentY) / 2);
+            chartCtx.quadraticCurveTo(middleX, currentY, currentX, currentY);
+          }
+          chartCtx.stroke();
+        }
+
+        function drawChart() {
+          chartCtx.clearRect(0, 0, chartWidth, chartHeight);
+          chartCtx.fillStyle = '#111819';
+          chartCtx.fillRect(0, 0, chartWidth, chartHeight);
+          chartCtx.strokeStyle = 'rgba(184, 213, 199, 0.13)';
+          chartCtx.lineWidth = 1;
+          for (let row = 1; row < 4; row += 1) {
+            chartCtx.beginPath();
+            chartCtx.moveTo(16, (chartHeight * row) / 4);
+            chartCtx.lineTo(chartWidth, (chartHeight * row) / 4);
+            chartCtx.stroke();
+          }
+          const maxValue = Math.max(40, ...history.map((point) => Math.max(point.prey, point.predators)));
+          smoothLine(history, 'prey', maxValue, '#a8e06f');
+          smoothLine(history, 'predators', maxValue, '#ec7869');
+          chartCtx.fillStyle = '#7c8e89';
+          chartCtx.font = '10px ui-monospace, monospace';
+          chartCtx.fillText(String(Math.round(maxValue)), 1, 12);
+          chartCtx.fillText('0', 7, chartHeight - 4);
+        }
+
+        function sampleHistory() {
+          history.push({ time: simulationTime, prey: prey.length, predators: predators.length });
+          while (history.length > 2 && history[0].time < simulationTime - 60) history.shift();
+        }
+
+        function updateHud() {
+          document.querySelector('#hudPrey').textContent = prey.length;
+          document.querySelector('#hudPredators').textContent = predators.length;
+          document.querySelector('#preyCount').textContent = prey.length;
+          document.querySelector('#predatorCount').textContent = predators.length;
+          document.querySelector('#foodCount').textContent = food.length;
+          document.querySelector('#preyButtonCount').textContent = prey.length;
+          document.querySelector('#predatorButtonCount').textContent = predators.length;
+        }
+
+        document.querySelector('#addPrey').addEventListener('click', () => {
+          addAgents('prey', 10);
+          document.querySelector('#status').textContent = 'Added 10 prey.';
+        });
+        document.querySelector('#addPredator').addEventListener('click', () => {
+          addAgents('predator', 3);
+          document.querySelector('#status').textContent = 'Added 3 predators.';
+        });
+        document.querySelector('#pause').addEventListener('click', (event) => {
+          paused = !paused;
+          event.currentTarget.textContent = paused ? '▶ Resume' : 'Ⅱ Pause';
+          event.currentTarget.setAttribute('aria-pressed', String(paused));
+          document.querySelector('#status').textContent = paused ? 'Simulation paused.' : 'Simulation resumed.';
+        });
+        document.querySelector('#speed').addEventListener('input', (event) => {
+          speed = Number(event.target.value);
+          document.querySelector('#speedValue').textContent = `${speed}×`;
+        });
+        document.querySelector('#reset').addEventListener('click', resetSimulation);
+
+        makeTexture();
+        resetSimulation();
+        drawDish();
+
+        function frame(now) {
+          const elapsed = Math.min(0.05, (now - lastFrame) / 1000);
+          lastFrame = now;
+          frameCount += 1;
+          if (now - fpsClock >= 1000) {
+            document.querySelector('#fps').textContent = String(frameCount);
+            frameCount = 0;
+            fpsClock = now;
+          }
+
+          const simulationDelta = paused ? 0 : elapsed * speed * (reducedMotion.matches ? 0.5 : 1);
+          if (simulationDelta > 0) {
+            simulationTime += simulationDelta;
+            updateSimulation(simulationDelta);
+            sampleClock += simulationDelta;
+            if (sampleClock >= 0.25) {
+              sampleHistory();
+              sampleClock = 0;
+            }
+            chartClock += elapsed;
+          }
+
+          renderClock += elapsed;
+          if (!reducedMotion.matches || renderClock >= 0.5) {
+            drawDish();
+            if (!reducedMotion.matches || chartClock >= 0.5 || paused) drawChart();
+            renderClock = 0;
+            chartClock = 0;
+          }
+          updateHud();
+          requestAnimationFrame(frame);
+        }
+
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>

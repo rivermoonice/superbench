@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The 9-to-5 — Office Life Simulator</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="hud" aria-live="polite">
+      <div id="title">The 9-to-5</div>
+      <div id="hud-stats">
+        <span id="fps">FPS: —</span>
+        <span id="tasks">Tasks done: 0</span>
+        <span id="sim-time">9:00 AM</span>
+      </div>
+    </header>
+
+    <main id="stage" aria-label="Office floor plan">
+      <svg id="office" viewBox="0 0 960 540" role="img" aria-label="Top-down office simulation">
+        <defs>
+          <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="1" dy="2" stdDeviation="0" flood-opacity="0.18" />
+          </filter>
+        </defs>
+        <!-- Zones drawn by JS -->
+        <g id="zones"></g>
+        <g id="furniture"></g>
+        <g id="resources"></g>
+        <g id="characters"></g>
+        <g id="bubbles"></g>
+      </svg>
+    </main>
+
+    <footer id="controls">
+      <button type="button" id="btn-emergency">Emergency Meeting</button>
+      <button type="button" id="btn-lunch">Lunch Break</button>
+      <span class="kb-hint">Space pause · R reset</span>
+      <span id="status" aria-live="polite"></span>
+    </footer>
+
+    <div id="day-panel" class="hidden" role="status">
+      <p id="day-msg">Day complete</p>
+    </div>
+  </div>
+  <script src="js/main.js"></script>
+</body>
+</html>

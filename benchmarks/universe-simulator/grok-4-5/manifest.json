@@ -1,0 +1,22 @@
+{
+  "benchmark": "universe-simulator",
+  "model": {
+    "name": "Grok 4.5",
+    "provider": "xAI",
+    "version": "4.5"
+  },
+  "run": {
+    "id": "2026-07-09-universe",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    {
+      "kind": "font",
+      "url": "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    }
+  ],
+  "warnings": [
+    "Copied from the Vite build output in benchmarks/grok4.5/universe-simulation/dist."
+  ]
+}

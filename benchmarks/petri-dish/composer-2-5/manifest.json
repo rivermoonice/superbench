@@ -1,0 +1,19 @@
+{
+  "benchmark": "petri-dish",
+  "model": {
+    "name": "Composer 2.5",
+    "provider": "Anthropic",
+    "version": "2.5"
+  },
+  "run": {
+    "id": "2026-07-09-0005",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 4, "bytes": 13413 },
+  "warnings": [
+    "Simulation simplified to basic flock/evade/eat rules.",
+    "Chart uses fixed 60-second window with simple line interpolation."
+  ]
+}

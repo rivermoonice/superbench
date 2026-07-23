@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Petri Dish — Inkling Benchmark</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+body{margin:0;overflow:hidden;background:#06040a;color:#ddd;font-family:system-ui,sans-serif;}
+.hud{position:fixed;top:1rem;left:1rem;background:rgba(10,6,16,0.85);padding:1rem;border-radius:12px;font-size:0.85rem;border:1px solid rgba(255,255,255,0.1);}
+.hud h2{margin:0 0 0.3rem;color:#ccaa88;font-size:1.2rem;}
+</style>
+</head>
+<body>
+<div class="hud"><h2>Petri Dish — Microscopic Ecosystem</h2>Organic cellular forms floating in a translucent nutrient solution. Glowing nuclei, branching filaments, and slow drifting motion.</div>
+<div id="canvas"></div>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080510);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 100);
+camera.position.set(0, 8, 15);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.getElementById('canvas').appendChild(renderer.domElement);
+
+const light = new THREE.DirectionalLight(0xaaddff, 1); light.position.set(5, 10, 5); scene.add(light);
+scene.add(new THREE.AmbientLight(0x445577, 0.6));
+
+// Dish base
+const dish = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.6, 32), new THREE.MeshLambertMaterial({color:0x223344, transparent:true, opacity:0.25, flatShading:true}));
+dish.position.y = -0.3; scene.add(dish);
+
+// Cells (spheres with emissive glow)
+for(let i=0;i<40;i++){
+  const r = 0.15 + Math.random()*0.25;
+  const geo = new THREE.SphereGeometry(r, 12, 8);
+  const mat = new THREE.MeshPhongMaterial({color: 0x88ccaa, emissive:0x223344, shininess:60, transparent:true, opacity:0.85});
+  const cell = new THREE.Mesh(geo, mat);
+  cell.position.set((Math.random()-0.5)*8, Math.random()*2 + 0.5, (Math.random()-0.5)*8);
+  scene.add(cell);
+  cell.userData = {speed: 0.3+Math.random()*0.7, phase: Math.random()*Math.PI*2};
+}
+
+// Filaments (curved tubes)
+const tubeMat = new THREE.MeshLambertMaterial({color:0x66aa88, flatShading:true, transparent:true, opacity:0.7});
+for(let i=0;i<12;i++){
+  const pts = [];
+  for(let j=0;j<=8;j++){ pts.push(new THREE.Vector3((Math.random()-0.5)*5, Math.random()*3, (Math.random()-0.5)*5)); }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const tubeGeo = new THREE.TubeGeometry(curve, 8, 0.04, 6, false);
+  const tube = new THREE.Mesh(tubeGeo, tubeMat);
+  scene.add(tube);
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  scene.children.forEach(child => {
+    if(child.userData && child.userData.speed){
+      child.rotation.y += child.userData.speed*0.01;
+      child.position.y += Math.sin(Date.now()*0.001*child.userData.speed + child.userData.phase)*0.003;
+    }
+  });
+  renderer.render(scene, camera);
+}
+animate();
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+</script>
+</body>
+</html>

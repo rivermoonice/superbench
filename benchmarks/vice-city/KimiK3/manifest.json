@@ -1,0 +1,14 @@
+{
+  "benchmark": "vice-city",
+  "model": { "name": "Kimi K3", "provider": "Moonshot AI", "version": "3" },
+  "run": { "id": "2026-07-16-kimik3-01", "date": "2026-07-16" },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 2, "bytes": 72680 },
+  "warnings": [
+    "Canvas-2D isometric renderer (no libraries) chosen over WebGL; all geometry is precomputed Path2D built at generation time, sky/water/glows drawn per frame.",
+    "The page starts in a software-renderer mode where every drawn frame is flushed synchronously (1px readback) so CPU rasterizers such as SwiftShader never build a backlog; a real GPU opts out after 90 consecutive fast frames and renders asynchronously at full frame rate.",
+    "Waterfront bay is present in roughly 45% of generations (the rest are inland grids); zoning, block sizes, street widths, landmarks, heights and seeds vary every run.",
+    "Under prefers-reduced-motion the earthquake shows only the EARTHQUAKE badge (no shake), buildings appear without the stagger, and traffic stays parked, per spec."
+  ]
+}

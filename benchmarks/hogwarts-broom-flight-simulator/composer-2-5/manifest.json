@@ -1,0 +1,23 @@
+{
+  "benchmark": "hogwarts-broom-flight-simulator",
+  "model": {
+    "name": "Composer 2.5",
+    "provider": "Anthropic",
+    "version": "2.5"
+  },
+  "run": {
+    "id": "2026-07-22-0001",
+    "date": "2026-07-22"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://unpkg.com/three@0.160.0/build/three.min.js",
+    "https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap"
+  ],
+  "size": { "files": 4, "bytes": 20149 },
+  "warnings": [
+    "All landmarks, rider geometry, fog, particles, and sky are procedural Three.js primitives with no external textures.",
+    "The benchmark uses an adaptive pixel ratio capped at 1.75 for stable cinematic performance.",
+    "Three.js is loaded from the CDN listed in externalAssets."
+  ]
+}

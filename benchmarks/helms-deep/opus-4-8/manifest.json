@@ -1,0 +1,19 @@
+{
+  "benchmark": "helms-deep",
+  "model": {
+    "name": "opus-4-8",
+    "provider": "Anthropic",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-22-local",
+    "date": "2026-07-22"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 0,
+    "bytes": 0
+  },
+  "warnings": []
+}

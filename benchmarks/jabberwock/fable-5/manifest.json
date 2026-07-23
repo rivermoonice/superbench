@@ -1,0 +1,19 @@
+{
+  "benchmark": "04-jabberwock",
+  "model": {
+    "name": "claude-fable-5",
+    "provider": "Cursor",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-09-0004",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+    "https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap"
+  ],
+  "size": { "files": 6, "bytes": 23946 },
+  "warnings": ["Canvas WebGL rendering", "Simplified collision detection"]
+}

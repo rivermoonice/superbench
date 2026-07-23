@@ -1,0 +1,16 @@
+{
+  "benchmark": "02-office-life",
+  "model": {
+    "name": "claude-fable-5",
+    "provider": "Cursor",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-09-0002",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 6, "bytes": 18035 },
+  "warnings": ["Inline SVG characters", "Simplified task queue system"]
+}

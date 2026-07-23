@@ -1,0 +1,23 @@
+{
+  "benchmark": "low-poly-world",
+  "model": {
+    "name": "Composer 2.5",
+    "provider": "Anthropic",
+    "version": "2.5"
+  },
+  "run": {
+    "id": "2026-07-09-0001",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://unpkg.com/three@0.160.0/build/three.min.js"
+  ],
+  "size": { "files": 8, "bytes": 25536 },
+  "warnings": [
+    "Water is rendered as a 2D canvas effect instead of a Three.js water shader for performance.",
+    "Shadows are simplified for performance.",
+    "Crafting recipes are minimal but meet the three-item minimum.",
+    "No external textures; all visuals are procedural."
+  ]
+}

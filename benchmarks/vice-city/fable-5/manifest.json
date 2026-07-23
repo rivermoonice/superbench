@@ -1,0 +1,16 @@
+{
+  "benchmark": "03-vice-city",
+  "model": {
+    "name": "claude-fable-5",
+    "provider": "Cursor",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-09-0003",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 6, "bytes": 16550 },
+  "warnings": ["Canvas 2D rendering", "Simplified isometric projection"]
+}

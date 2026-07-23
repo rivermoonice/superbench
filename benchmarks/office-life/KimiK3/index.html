@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 9-to-5 — Office Life Simulator</title>
+<style>
+  :root{
+    --page:#e7dcc8;
+    --frame:#faf5ea;
+    --ink:#37322a;
+    --muted:#8a7c68;
+    --edge:#d9cbb2;
+    --wall:#b3a289;
+    --divider:#c6b699;
+    --desk:#cda771;
+    --desk-edge:#96754e;
+    --charcoal:#4c4a4e;
+    --charcoal-edge:#37353a;
+    --paper:#fffdf5;
+    --terra:#b23e28;
+    --sage:#5f7a4e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:var(--page);
+    color:var(--ink);
+    font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:12px 14px;
+  }
+  .frame{
+    position:relative;
+    width:min(1160px,100%);
+    background:var(--frame);
+    border:1px solid var(--edge);
+    border-radius:18px;
+    box-shadow:0 24px 60px rgba(74,58,36,.22),0 2px 0 rgba(255,255,255,.5) inset;
+    overflow:hidden;
+  }
+  .mast{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:24px;
+    padding:16px 26px 12px;
+    border-bottom:1px solid var(--edge);
+  }
+  .kicker{
+    color:var(--terra);
+    font-size:10px;
+    letter-spacing:.22em;
+    text-transform:uppercase;
+  }
+  h1{
+    margin:4px 0 0;
+    font:500 clamp(28px,3.4vw,40px)/1 Georgia,"Times New Roman",serif;
+    letter-spacing:-.02em;
+  }
+  .mast p{margin:7px 0 0;color:var(--muted);font-size:12px}
+  .roster{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;padding-right:200px}
+  .chip{
+    display:inline-flex;align-items:center;gap:5px;
+    border:1px solid var(--edge);
+    background:var(--paper);
+    border-radius:999px;
+    padding:3px 9px 3px 6px;
+    font-size:9px;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--ink);
+    white-space:nowrap;
+  }
+  .chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .chip small{color:var(--muted);letter-spacing:.03em;text-transform:none}
+
+  .stage{position:relative;padding:12px 16px;background:#f1e9d8;display:flex;justify-content:center}
+  svg.office{display:block;height:min(600px,calc(100vh - 215px));width:auto;max-width:100%;border-radius:10px}
+
+  /* ---------- HUD (top-right corner of the screen) ---------- */
+  #hud{
+    position:fixed;
+    top:16px;right:16px;
+    z-index:60;
+    background:var(--ink);
+    color:#f2ead9;
+    border-radius:12px;
+    padding:12px 16px 10px;
+    min-width:170px;
+    box-shadow:0 10px 30px rgba(40,32,20,.35);
+    border:1px solid rgba(255,255,255,.08);
+  }
+  #hud .clock{
+    font:700 26px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:.02em;
+  }
+  #hud .paused{
+    display:inline-block;margin-left:8px;padding:2px 7px;border-radius:5px;
+    background:var(--terra);color:#fff;font-size:9px;letter-spacing:.14em;vertical-align:middle;
+  }
+  #hud .paused[hidden]{display:none}
+  #hud .rows{display:flex;gap:14px;margin-top:8px}
+  #hud .row span{display:block;font-size:8.5px;letter-spacing:.16em;color:#b9ac94;text-transform:uppercase}
+  #hud .row b{display:block;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+
+  /* ---------- footer controls ---------- */
+  .bottom{
+    display:flex;align-items:center;justify-content:space-between;gap:18px;
+    padding:14px 22px;border-top:1px solid var(--edge);background:var(--frame);
+    flex-wrap:wrap;
+  }
+  .buttons{display:flex;gap:10px;flex-wrap:wrap}
+  button{
+    font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    letter-spacing:.1em;text-transform:uppercase;
+    padding:11px 18px;border-radius:999px;cursor:pointer;
+    border:1px solid var(--edge);background:var(--paper);color:var(--ink);
+    transition:transform .12s ease,box-shadow .12s ease,background .12s ease;
+  }
+  button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 14px rgba(74,58,36,.18)}
+  button:active:not(:disabled){transform:translateY(0)}
+  button:focus-visible{outline:2px solid var(--terra);outline-offset:2px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  #btnMeeting{background:var(--terra);border-color:#8f3018;color:#fdf3e7}
+  #btnLunch{background:var(--sage);border-color:#48603a;color:#f2f7ea}
+  .hint{color:var(--muted);font-size:11px;letter-spacing:.04em}
+  .hint b{color:var(--ink)}
+
+  /* ---------- toast ---------- */
+  #toast{
+    position:absolute;top:26px;left:50%;transform:translate(-50%,-8px);
+    background:var(--ink);color:#f2ead9;border-radius:999px;
+    padding:8px 18px;font-size:11px;letter-spacing:.06em;
+    opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;
+    z-index:40;white-space:nowrap;max-width:90%;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* ---------- day-complete overlay ---------- */
+  #dayOverlay{
+    position:absolute;inset:0;display:none;
+    align-items:center;justify-content:center;
+    background:rgba(52,44,32,.38);
+    z-index:50;
+  }
+  #dayOverlay.show{display:flex}
+  .daycard{
+    background:var(--frame);
+    border:1px solid var(--edge);
+    border-radius:16px;
+    box-shadow:0 30px 70px rgba(40,30,15,.4);
+    padding:30px 44px 26px;
+    text-align:center;
+    min-width:340px;
+  }
+  .daycard .over{font-size:10px;letter-spacing:.24em;color:var(--terra);text-transform:uppercase}
+  .daycard h2{margin:6px 0 2px;font:500 34px/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.02em}
+  .daycard .sub{color:var(--muted);font-size:12px;margin-bottom:16px}
+  .daycard ul{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px}
+  .daycard li{display:flex;align-items:center;gap:9px;justify-content:space-between;font-size:12px}
+  .daycard li .who{display:flex;align-items:center;gap:8px}
+  .daycard li i{width:9px;height:9px;border-radius:50%}
+  .daycard li b{font-variant-numeric:tabular-nums}
+  .daycard .next{font-size:11px;color:var(--muted);letter-spacing:.08em}
+
+  /* ---------- SVG shared ---------- */
+  .zone-label{fill:#9b8c74;font:700 10px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.18em}
+  .desk-label{fill:#f7efdd;font:700 8px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em}
+  .tiny-label{fill:#9b8c74;font:700 7px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em}
+  .wall{fill:none;stroke:var(--wall);stroke-width:6}
+  .divider{stroke:var(--divider);stroke-width:2.5}
+  .desk{fill:var(--desk);stroke:var(--desk-edge);stroke-width:2}
+  .wood-dark{fill:#b98f5c;stroke:var(--desk-edge);stroke-width:2}
+  .charcoal{fill:var(--charcoal);stroke:var(--charcoal-edge);stroke-width:2}
+  .board{fill:#3f3d42}
+  .cream{fill:var(--paper);stroke:#c0ae8f;stroke-width:1.5}
+  .plant-a{fill:#6f8f63}.plant-b{fill:#7fa271}
+  .scribble{stroke:#6d675f;stroke-width:1.4;opacity:.55;fill:none}
+  .mon{fill:#8fd0c2}
+  .mon-blink{animation:monblink 1.6s steps(2,start) infinite}
+  .beam{fill:#fff6da;opacity:0;transition:opacity .4s ease}
+  .steam{stroke:#b7ac97;stroke-width:1.6;fill:none;stroke-linecap:round}
+  .steam-r{animation:steampuff 1.4s ease-in-out infinite}
+  .steam-r2{animation:steampuff 1.4s ease-in-out .45s infinite}
+  .steam-wrap{opacity:0;transition:opacity .3s ease}
+  .steam-wrap.on{opacity:.85}
+
+  /* ---------- characters ---------- */
+  .char{--acc:#888}
+  .char .cshadow{fill:#4a3f30;opacity:.16}
+  .char .fig .shoulders{stroke-width:1.2}
+  .char .cglow{fill:none;stroke:#d8402e;stroke-width:2;opacity:0}
+  .char[data-anim="urgent"] .cglow{opacity:.95;animation:glowpulse .55s ease-in-out infinite alternate}
+  .char[data-anim="walk"] .fig{animation:bob .38s ease-in-out infinite alternate}
+  .char[data-anim="type"] .fig{animation:typeb .34s ease-in-out infinite alternate}
+  .char[data-anim="talk"] .fig{animation:talkb .6s ease-in-out infinite alternate}
+  .char[data-anim="wait"] .fig{animation:sway 1.5s ease-in-out infinite alternate}
+  .char[data-anim="celebrate"] .fig{animation:celebrate .36s ease-in-out infinite alternate}
+  .char .fig{transform-box:fill-box;transform-origin:center}
+  .char .bubble rect{fill:var(--paper);stroke:#b7a281;stroke-width:1}
+  .char .bubble path{fill:var(--paper);stroke:#b7a281;stroke-width:1}
+  .char .bubble text{fill:#5a5145;font:700 7.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;text-anchor:middle}
+  .char .tag rect{fill:#f8f2e3;opacity:.95;stroke:var(--acc);stroke-width:1}
+  .char .tag text{fill:#544c3f;font:700 6px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em;text-anchor:middle}
+  .char .cup rect{fill:var(--paper);stroke:#a5946f;stroke-width:.8}
+  .char .cup path{stroke:#a5946f;stroke-width:.8;fill:none}
+
+  @keyframes bob{from{transform:translateY(0)}to{transform:translateY(-2.4px)}}
+  @keyframes typeb{from{transform:translateY(0)}to{transform:translateY(1.4px)}}
+  @keyframes talkb{from{transform:scale(1)}to{transform:scale(1.09)}}
+  @keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+  @keyframes celebrate{from{transform:scale(1)}to{transform:scale(1.28)}}
+  @keyframes glowpulse{from{opacity:.95}to{opacity:.2}}
+  @keyframes monblink{0%{opacity:.95}50%{opacity:.25}100%{opacity:.95}}
+  @keyframes steampuff{0%{transform:translateY(0);opacity:.9}100%{transform:translateY(-5px);opacity:.1}}
+
+  .effect-ring{fill:none;stroke-width:2.5;stroke-dasharray:6 7;animation:ringpulse .8s ease-in-out infinite alternate}
+  @keyframes ringpulse{from{opacity:.95}to{opacity:.3}}
+  .flash{animation:printerflash .28s linear 4 alternate}
+  @keyframes printerflash{from{fill:#7ba582}to{fill:#d8f0dd}}
+
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+  @media (max-width:760px){
+    body{padding:8px}
+    .mast{flex-direction:column;align-items:flex-start}
+    .roster{justify-content:flex-start;padding-right:0}
+    #hud{top:8px;right:8px;padding:8px 12px;min-width:0}
+    #hud .clock{font-size:19px}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+  }
+</style>
+</head>
+<body>
+
+<div id="hud" aria-label="Simulation status">
+  <div>
+    <span class="clock" id="clock">9:00 AM</span><span class="paused" id="pausedBadge" hidden>PAUSED</span>
+  </div>
+  <div class="rows">
+    <div class="row"><span>FPS</span><b id="fps">--</b></div>
+    <div class="row"><span>Tasks done</span><b id="tasks">0</b></div>
+    <div class="row"><span>Day</span><b id="day">1</b></div>
+  </div>
+</div>
+
+<main class="frame">
+  <header class="mast">
+    <div>
+      <div class="kicker">Live floor cam · Studio 9 · 15 seconds per day</div>
+      <h1>The 9-to-5</h1>
+      <p>Five coworkers, one coffee machine, and a printer that has seen things.</p>
+    </div>
+    <div class="roster" id="roster" aria-label="Roster"></div>
+  </header>
+
+  <div class="stage">
+    <svg class="office" viewBox="0 0 1000 620" role="img" aria-labelledby="svgTitle svgDesc">
+      <title id="svgTitle">Top-down office floor plan</title>
+      <desc id="svgDesc">Eight zones: reception, open plan engineering, meeting room, kitchen, executive corner, HR desk, sales floor and storage. Five characters work through a simulated day.</desc>
+
+      <!-- plaster surround + outer wall -->
+      <rect x="0" y="0" width="1000" height="620" fill="#e0d3ba"/>
+      <rect x="24" y="24" width="952" height="572" fill="#efe6d1"/>
+
+      <!-- zone floors (flat tones, no gradients) -->
+      <rect x="27"  y="27"  width="220" height="156" fill="#ead9c0"/>
+      <rect x="247" y="27"  width="726" height="156" fill="#f1e7d3"/>
+      <rect x="27"  y="183" width="220" height="174" fill="#e6d5c6"/>
+      <rect x="247" y="183" width="400" height="174" fill="#eee0c6"/>
+      <rect x="647" y="183" width="326" height="174" fill="#e3d2bf"/>
+      <rect x="27"  y="357" width="220" height="236" fill="#ecdfc8"/>
+      <rect x="247" y="357" width="446" height="236" fill="#f0e4cd"/>
+      <rect x="693" y="357" width="280" height="236" fill="#ddd0bc"/>
+      <!-- kitchen tile seams -->
+      <g stroke="#e2d4b6" stroke-width="1.4">
+        <line x1="247" y1="227" x2="647" y2="227"/><line x1="247" y1="271" x2="647" y2="271"/>
+        <line x1="247" y1="315" x2="647" y2="315"/>
+      </g>
+
+      <!-- walls & dividers -->
+      <g class="divider">
+        <line x1="247" y1="27"  x2="247" y2="357"/>
+        <line x1="247" y1="357" x2="247" y2="593"/>
+        <line x1="647" y1="183" x2="647" y2="357"/>
+        <line x1="693" y1="357" x2="693" y2="593"/>
+        <line x1="27"  y1="183" x2="973" y2="183"/>
+        <line x1="27"  y1="357" x2="973" y2="357"/>
+      </g>
+      <rect class="wall" x="24" y="24" width="952" height="572"/>
+
+      <!-- entrance (top, into reception) -->
+      <rect x="96" y="18" width="56" height="14" fill="#ead9c0"/>
+      <rect x="98" y="30" width="52" height="10" rx="3" fill="#b23e28" opacity=".85"/>
+      <text class="tiny-label" x="103" y="54">ENTRANCE</text>
+
+      <!-- zone labels -->
+      <text class="zone-label" x="38" y="62">RECEPTION</text>
+      <text class="zone-label" x="260" y="46">OPEN PLAN · ENGINEERING</text>
+      <text class="zone-label" x="38" y="206">MEETING ROOM 1</text>
+      <text class="zone-label" x="260" y="206">KITCHEN / BREAK ROOM</text>
+      <text class="zone-label" x="660" y="206">EXECUTIVE CORNER</text>
+      <text class="zone-label" x="38" y="380">HR DESK</text>
+      <text class="zone-label" x="260" y="380">SALES FLOOR</text>
+      <text class="zone-label" x="706" y="380">STORAGE</text>
+
+      <!-- RECEPTION furniture -->
+      <g>
+        <ellipse cx="132" cy="122" rx="72" ry="36" fill="#dfcbac" opacity=".75"/>
+        <rect class="desk" x="75" y="70" width="120" height="34" rx="5"/>
+        <text class="desk-label" x="103" y="90">FRONT DESK</text>
+        <rect class="desk" x="62" y="130" width="76" height="32" rx="5"/>
+        <rect class="board" x="88" y="138" width="24" height="15" rx="2"/>
+        <rect class="mon mon-blink" x="91" y="141" width="18" height="2.4"/>
+        <circle class="plant-a" cx="222" cy="56" r="10"/><circle class="plant-b" cx="226" cy="52" r="6"/>
+      </g>
+
+      <!-- OPEN PLAN furniture -->
+      <g>
+        <rect class="desk" x="300" y="62" width="116" height="38" rx="5"/>
+        <rect class="desk" x="460" y="62" width="116" height="38" rx="5"/>
+        <rect class="desk" x="620" y="62" width="116" height="38" rx="5"/>
+        <rect class="desk" x="790" y="62" width="116" height="38" rx="5"/>
+        <g>
+          <rect class="board" x="345" y="70" width="26" height="17" rx="2"/><rect class="mon mon-blink" x="349" y="74" width="18" height="2.4"/><rect class="mon" x="349" y="79" width="12" height="2.4" opacity=".6"/>
+          <rect class="board" x="505" y="70" width="26" height="17" rx="2"/><rect class="mon" x="509" y="74" width="18" height="2.4" opacity=".8"/><rect class="mon mon-blink" x="509" y="79" width="12" height="2.4"/>
+          <rect class="board" x="665" y="70" width="26" height="17" rx="2"/><rect class="mon" x="669" y="74" width="14" height="2.4" opacity=".7"/><rect class="mon mon-blink" x="669" y="79" width="18" height="2.4"/>
+          <rect class="board" x="835" y="70" width="26" height="17" rx="2"/><rect class="mon mon-blink" x="839" y="74" width="18" height="2.4"/>
+        </g>
+        <rect class="cream" x="800" y="33" width="160" height="24" rx="3"/>
+        <path class="scribble" d="M808 44 h40 m6 0 h24 m6 0 h50 M808 50 h28 m6 0 h44"/>
+        <circle class="plant-a" cx="950" cy="60" r="10"/><circle class="plant-b" cx="954" cy="56" r="6"/>
+      </g>
+
+      <!-- MEETING ROOM furniture -->
+      <g>
+        <rect class="cream" x="52" y="212" width="160" height="18" rx="3"/>
+        <path class="scribble" d="M60 221 h34 m6 0 h20 m6 0 h60"/>
+        <rect class="charcoal" x="64" y="244" width="144" height="58" rx="8"/>
+        <g fill="#6b686f" stroke="#504d55" stroke-width="1.5">
+          <circle cx="88" cy="240" r="7.5"/><circle cx="136" cy="240" r="7.5"/><circle cx="184" cy="240" r="7.5"/>
+          <circle cx="88" cy="316" r="7.5"/><circle cx="136" cy="316" r="7.5"/><circle cx="184" cy="316" r="7.5"/>
+        </g>
+        <rect class="charcoal" x="29" y="262" width="12" height="30" rx="2"/>
+        <circle cx="35" cy="277" r="2.4" fill="#d8d2c4"/>
+        <polygon id="beam" class="beam" points="41,266 41,288 168,230 62,230"/>
+        <text class="tiny-label" x="27" y="308">PROJ.</text>
+      </g>
+
+      <!-- KITCHEN furniture -->
+      <g>
+        <rect class="charcoal" x="258" y="192" width="220" height="26" rx="4"/>
+        <rect x="300" y="197" width="40" height="16" rx="3" fill="#5f5c62"/>
+        <g id="machine">
+          <rect x="412" y="194" width="34" height="22" rx="3" fill="#333137" stroke="#242228" stroke-width="1.5"/>
+          <circle id="machineLight" cx="429" cy="204" r="2.6" fill="#8a8578"/>
+          <rect x="418" y="200" width="7" height="10" rx="1.5" fill="#55525a"/>
+        </g>
+        <g id="steam" class="steam-wrap">
+          <path class="steam steam-r"  d="M426 190 q2.5 -5 0 -9"/>
+          <path class="steam steam-r2" d="M434 190 q-2.5 -5 0 -9"/>
+        </g>
+        <text class="tiny-label" x="406" y="232">COFFEE</text>
+        <rect x="560" y="192" width="44" height="64" rx="4" fill="#d8d2c6" stroke="#a9a294" stroke-width="2"/>
+        <line x1="566" y1="216" x2="566" y2="234" stroke="#a9a294" stroke-width="2.5"/>
+        <text class="tiny-label" x="560" y="268">FRIDGE</text>
+        <circle class="desk" cx="400" cy="306" r="32"/>
+        <g fill="#6b686f" stroke="#504d55" stroke-width="1.5">
+          <circle cx="356" cy="294" r="7.5"/><circle cx="444" cy="294" r="7.5"/><circle cx="400" cy="348" r="7.5"/>
+        </g>
+        <circle cx="620" cy="216" r="9" fill="#faf4e6" stroke="#6d675f" stroke-width="2"/>
+        <line id="clockHand" x1="620" y1="216" x2="620" y2="209" stroke="#6d675f" stroke-width="1.8" stroke-linecap="round"/>
+      </g>
+
+      <!-- EXECUTIVE CORNER furniture -->
+      <g>
+        <ellipse cx="810" cy="300" rx="105" ry="52" fill="#d6c0a4" opacity=".8"/>
+        <rect class="desk" x="742" y="216" width="150" height="42" rx="6"/>
+        <text class="desk-label" x="804" y="241">CEO</text>
+        <circle cx="817" cy="272" r="9" fill="#6b686f" stroke="#504d55" stroke-width="1.5"/>
+        <rect class="charcoal" x="940" y="196" width="26" height="150" rx="3"/>
+        <g stroke="#37353a" stroke-width="1.6"><line x1="942" y1="226" x2="964" y2="226"/><line x1="942" y1="256" x2="964" y2="256"/><line x1="942" y1="286" x2="964" y2="286"/><line x1="942" y1="316" x2="964" y2="316"/></g>
+        <rect x="945" y="205" width="7" height="18" fill="#a85f43"/><rect x="954" y="208" width="6" height="15" fill="#c2a35e"/>
+        <rect x="945" y="235" width="6" height="18" fill="#6f8f63"/><rect x="953" y="238" width="7" height="15" fill="#8f8578"/>
+        <rect x="945" y="266" width="8" height="17" fill="#b98f5c"/>
+        <circle class="plant-a" cx="676" cy="330" r="11"/><circle class="plant-b" cx="681" cy="325" r="7"/>
+      </g>
+
+      <!-- HR furniture -->
+      <g>
+        <rect class="desk" x="56" y="420" width="136" height="38" rx="5"/>
+        <text class="desk-label" x="102" y="443">PEOPLE OPS</text>
+        <rect x="66" y="428" width="18" height="12" fill="#fdfaf0" stroke="#cfc2a6" stroke-width="1"/>
+        <rect x="88" y="431" width="18" height="12" fill="#fdfaf0" stroke="#cfc2a6" stroke-width="1"/>
+        <rect class="charcoal" x="204" y="380" width="34" height="84" rx="3"/>
+        <g stroke="#37353a" stroke-width="1.6"><line x1="206" y1="401" x2="236" y2="401"/><line x1="206" y1="422" x2="236" y2="422"/><line x1="206" y1="443" x2="236" y2="443"/></g>
+        <circle class="plant-a" cx="52" cy="556" r="10"/><circle class="plant-b" cx="56" cy="551" r="6"/>
+      </g>
+
+      <!-- SALES furniture -->
+      <g>
+        <rect class="board" x="262" y="368" width="190" height="24" rx="3"/>
+        <g fill="#7ba582">
+          <rect x="274" y="382" width="12" height="8"/><rect x="296" y="376" width="12" height="14"/>
+          <rect x="318" y="380" width="12" height="10"/><rect x="340" y="373" width="12" height="17"/>
+          <rect x="362" y="378" width="12" height="12"/>
+        </g>
+        <text x="386" y="384" fill="#f7efdd" font-size="7" font-family="ui-monospace,Menlo,Consolas,monospace" letter-spacing=".1em">Q3 DEALS</text>
+        <rect class="desk" x="292" y="420" width="116" height="38" rx="5"/>
+        <rect class="desk" x="448" y="420" width="116" height="38" rx="5"/>
+        <rect class="desk" x="604" y="420" width="76" height="38" rx="5"/>
+        <g fill="#3f3d42">
+          <rect x="300" y="428" width="10" height="14" rx="2"/><rect x="456" y="428" width="10" height="14" rx="2"/><rect x="612" y="428" width="10" height="14" rx="2"/>
+        </g>
+      </g>
+
+      <!-- STORAGE furniture -->
+      <g>
+        <rect class="charcoal" x="920" y="380" width="44" height="196" rx="3"/>
+        <g stroke="#37353a" stroke-width="1.6"><line x1="922" y1="412" x2="962" y2="412"/><line x1="922" y1="444" x2="962" y2="444"/><line x1="922" y1="476" x2="962" y2="476"/><line x1="922" y1="508" x2="962" y2="508"/><line x1="922" y1="540" x2="962" y2="540"/></g>
+        <rect x="926" y="388" width="14" height="20" fill="#c9a36b"/><rect x="944" y="392" width="12" height="16" fill="#a85f43"/>
+        <rect x="926" y="420" width="12" height="20" fill="#8f8578"/><rect x="942" y="424" width="14" height="16" fill="#c2a35e"/>
+        <rect x="926" y="452" width="14" height="20" fill="#b98f5c"/><rect x="944" y="484" width="12" height="20" fill="#6f8f63"/>
+        <rect x="726" y="384" width="68" height="36" rx="4" fill="#5a5860" stroke="#403e45" stroke-width="2"/>
+        <line x1="734" y1="392" x2="786" y2="392" stroke="#403e45" stroke-width="2"/>
+        <rect x="740" y="384" width="26" height="8" fill="#fdfaf0" stroke="#b8ad96" stroke-width="1"/>
+        <circle id="printerLight" cx="784" cy="402" r="3" fill="#c0553f"/>
+        <text id="printerStatus" class="tiny-label" x="726" y="436">PRINTER · BROKEN</text>
+        <rect x="716" y="540" width="40" height="28" fill="#c9a36b" stroke="#a3804d" stroke-width="1.5"/>
+        <rect x="762" y="552" width="34" height="22" fill="#b98f5c" stroke="#96754e" stroke-width="1.5"/>
+        <rect x="720" y="512" width="30" height="24" fill="#d4b384" stroke="#a3804d" stroke-width="1.5"/>
+      </g>
+
+      <!-- dynamic layers -->
+      <g id="effects">
+        <circle id="emgRing" class="effect-ring" cx="812" cy="300" r="76" stroke="#b23e28" style="display:none"/>
+        <circle id="incRing" class="effect-ring" cx="358" cy="116" r="30" stroke="#d8402e" style="display:none"/>
+      </g>
+      <g id="characters"></g>
+    </svg>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <div id="dayOverlay" aria-hidden="true">
+      <div class="daycard">
+        <div class="over">5:00 PM · shift over</div>
+        <h2>Day complete</h2>
+        <div class="sub" id="dayStats">0 tasks finished</div>
+        <ul id="dayBreakdown"></ul>
+        <div class="next" id="dayNext">Next day begins at 9:00 AM…</div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bottom">
+    <div class="buttons">
+      <button id="btnMeeting" type="button">Emergency Meeting</button>
+      <button id="btnLunch" type="button">Lunch Break</button>
+      <button id="btnPause" type="button" aria-pressed="false">Pause</button>
+      <button id="btnReset" type="button">Reset Day</button>
+    </div>
+    <div class="hint"><b>Space</b> pause / resume &nbsp;·&nbsp; <b>R</b> reset to 9:00 AM</div>
+  </footer>
+</main>
+
+<script>
+(() => {
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+const $  = s => document.querySelector(s);
+
+/* ============================== constants ============================== */
+const DAY_MIN   = 480;          // 9:00 AM .. 5:00 PM
+const RATE      = 32;           // sim minutes per real second (8h => 15s)
+const T_QUEUES  = 30;           // 9:30  task queues begin
+const T_LUNCH   = 180;          // 12:00 lunch wave
+const T_POST    = 240;          // 13:00 post-lunch slow walks
+const T_SLUMP   = 360;          // 15:00 yawns
+const T_WIND    = 450;          // 16:30 wind-down
+const BREW_MIN  = 5;            // coffee machine brew time
+const PRINT_MIN = 8;            // printer job time
+const EAT_MIN   = 18;           // lunch eating time
+const SPEED     = 320;          // px per real second
+const SPEED_PM  = 210;          // post-lunch speed
+const SPEED_RUSH= 420;          // emergency rush
+const SPEED_IN  = 340;          // morning walk-in
+
+const reducedQ = matchMedia('(prefers-reduced-motion: reduce)');
+let reduced = reducedQ.matches;
+reducedQ.addEventListener?.('change', e => { reduced = e.matches; });
+
+/* ============================== geometry =============================== */
+const P = {
+  entrance:[124,22], exit:[124,4],
+  machine:[429,240], machineQueue:[[454,254],[479,268],[504,282]],
+  printer:[795,444], printerQueue:[[821,458],[847,472]],
+  tableWait:[452,332],
+  stools:[[356,294],[444,294],[400,348]],
+  lobby:[[332,256],[368,250],[468,256],[508,262],[548,268]],
+  meetingLobby:[136,283],
+  chairs:[[88,240],[136,240],[184,240],[88,316],[136,316],[184,316]],
+  prep:[222,276],
+  emg:[[772,296],[812,288],[852,296],[788,326],[836,326]],
+  alexDesk:[358,116], samDesk:[350,482], jordanDesk:[124,482],
+  rileyHome:[828,466], caseyHome:[132,140],
+  jordanDeliver:[124,470], alexDeliver:[358,128],
+  roamRiley:[[940,420],[940,552],[780,556]],
+  roamCasey:[[890,430],[890,540],[800,545]]
+};
+
+/* ============================== state ================================= */
+const state = {
+  sim:0, day:1, paused:false, dayComplete:false, overlayUntil:0,
+  tasksDone:0, counts:{}, incidentAt:240, incidentPending:false, incidentDone:false,
+  lunchAssigned:false, lunchQueued:false, evt:null, yawnNext:0
+};
+const res = {};
+function resetResources(){
+  res.machine = {user:null, queue:[]};
+  res.printer = {user:null, queue:[], fixed:false, flashUntil:0};
+  res.room    = {occ:new Map(), ready:false, projector:false};
+  res.table   = [null,null,null];
+  res.jordanCoffee = false;
+}
+resetResources();
+
+/* ============================== sim helpers ============================ */
+const dist2 = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const atPoint = (p,pt)=>dist2(p.pos,pt)<3;
+
+function roomFree(){ return res.room.occ.size===0; }
+function roomOthers(id){ let n=0; for(const k of res.room.occ.keys()) if(k!==id) n++; return n>0; }
+function meetingActivity(){
+  if (res.room.occ.size>0) return true;
+  return people.some(p=>{
+    const t=p.tasks[p.taskIndex];
+    if(!t||!t.phases||p.mode!=='normal') return false;
+    const ph=t.phases[p.phaseIndex];
+    return !!(ph&&ph.room);
+  });
+}
+function teammateInbound(id){ // someone present in, or heading to, the meeting room
+  return people.some(p=>{
+    if(p.id===id||p.mode!=='normal') return false;
+    if(res.room.occ.has(p.id)) return true;
+    const t=p.tasks[p.taskIndex];
+    if(!t||!t.phases) return false;
+    const ph=t.phases[p.phaseIndex];
+    return !!(ph&&ph.room);
+  });
+}
+
+function claim(name,p){
+  const r=res[name];
+  if(r.user===p.id) return true;
+  if(!r.user){ r.user=p.id; return true; }
+  if(!r.queue.includes(p.id)) r.queue.push(p.id);
+  return false;
+}
+function release(name,p){
+  const r=res[name];
+  if(r.user===p.id) r.user = r.queue.shift()||null;
+  const i=r.queue.indexOf(p.id); if(i>=0) r.queue.splice(i,1);
+}
+function claimRoom(p,stand){
+  if(res.room.occ.has(p.id)) return true;
+  if(res.room.occ.size>=6) return false;
+  if(stand){ res.room.occ.set(p.id,null); p.chairPoint=P.prep.slice(); return true; }
+  const used=new Set(res.room.occ.values());
+  for(let i=0;i<P.chairs.length;i++){
+    if(!used.has(i)){ res.room.occ.set(p.id,i); p.chairPoint=P.chairs[i].slice(); return true; }
+  }
+  return false;
+}
+function releaseRoom(p){ res.room.occ.delete(p.id); p.chairPoint=null; }
+function claimTable(p){
+  if(p.seat>=0) return true;
+  const i=res.table.indexOf(null);
+  if(i<0) return false;
+  res.table[i]=p.id; p.seat=i; return true;
+}
+function releaseTable(p){ if(p.seat>=0){ res.table[p.seat]=null; p.seat=-1; } }
+
+let printerLast='';
+function printerStatus(txt,color){
+  const key=txt+color;
+  if(key===printerLast) return;
+  printerLast=key;
+  $('#printerStatus').textContent='PRINTER · '+txt;
+  $('#printerLight').setAttribute('fill',color);
+}
+
+/* ============================== people ================================ */
+const PEOPLE = [
+  { id:'alex', name:'Alex', role:'Engineer', accent:'#3e6fb0', shade:'#2f5687',
+    hair:'#4a3a2e', skin:'#f0c49c', home:P.alexDesk, bg:{type:'desk',anim:'type'},
+    tasks:[
+      { name:'Code review', phases:[
+        { at:P.machine, dur:BREW_MIN, anim:'wait', res:'machine', cup:true },
+        { at:P.alexDesk, dur:30, anim:'type' } ]},
+      { name:'Standup meeting', phases:[
+        { at:P.meetingLobby, dur:15, anim:'talk', room:true,
+          need:p=> !res.room.ready ? 'room setup'
+                 : (roomOthers('alex')||teammateInbound('alex')||p.needWait>45 ? '' : 'team') } ]},
+      { name:'Lunch', kind:'lunch' }
+    ]},
+  { id:'sam', name:'Sam', role:'Sales', accent:'#4d9461', shade:'#3a7349',
+    hair:'#2e2a26', skin:'#eab88f', home:P.samDesk, bg:{type:'desk',anim:'talk'},
+    tasks:[
+      { name:'Cold calls',   phases:[{ at:P.samDesk, dur:20, anim:'talk' }]},
+      { name:'Demo prep',    phases:[{ at:P.samDesk, dur:15, anim:'type' }]},
+      { name:'Presentation', protect:true, phases:[
+        { at:P.meetingLobby, dur:25, anim:'talk', room:true,
+          need:()=> !res.room.projector ? 'projector' : (roomFree()?'':'room busy') } ]},
+      { name:'Close deal',   phases:[{ at:P.samDesk, dur:10,
+          anim:p=>p.dealWon?'celebrate':'wait',
+          bubble:p=>p.dealWon?'':'so close…',
+          onStart:p=>{ p.dealWon=Math.random()<0.75; } } ]},
+      { name:'Update CRM',   phases:[{ at:P.samDesk, dur:10, anim:'type' }]}
+    ]},
+  { id:'jordan', name:'Jordan', role:'HR', accent:'#c08a2e', shade:'#96691f',
+    hair:'#c9a24b', skin:'#f2cfa8', home:P.jordanDesk, bg:{type:'desk',anim:'type'},
+    tasks:[
+      { name:'Review resumes',  phases:[{ at:P.jordanDesk, dur:25, anim:'sit' }]},
+      { name:'Interview prep',  phases:[{ at:P.jordanDesk, dur:15, anim:'type' }]},
+      { name:'Conduct interview', protect:true, phases:[
+        { at:P.meetingLobby, dur:20, anim:'talk', room:true,
+          need:()=> !res.jordanCoffee ? 'coffee' : (roomFree()?'':'room busy') } ]},
+      { name:'File paperwork',  phases:[
+        { at:P.printer, dur:12, anim:'type', res:'printer', flashAt:PRINT_MIN,
+          need:()=> res.printer.fixed ? '' : 'printer down' } ]}
+    ]},
+  { id:'riley', name:'Riley', role:'Ops', accent:'#d0662f', shade:'#a04e20',
+    hair:'#8a4b2a', skin:'#e8b489', home:P.rileyHome, bg:{type:'roam',anim:'walk',pts:P.roamRiley},
+    tasks:[
+      { name:'Restock supplies', phases:[{ roam:P.roamRiley, dur:15, anim:'walk' }]},
+      { name:'Fix printer', phases:[
+        { at:P.printer, dur:12, anim:'type', res:'printer',
+          onDone:()=>{ res.printer.fixed=true; printerStatus('READY','#c9a24b'); } } ]},
+      { name:'Prep meeting room', phases:[
+        { at:P.prep, dur:10, anim:'type', roomStand:true,
+          onDone:()=>{ res.room.ready=true; res.room.projector=true; $('#beam').style.opacity='.4';
+                        toast('Meeting room prepped — projector on'); } } ]},
+      { name:'Coffee delivery', phases:[
+        { at:P.machine, dur:BREW_MIN, anim:'wait', res:'machine', cup:true },
+        { at:P.alexDeliver, dur:3, anim:'walk' } ]}
+    ]},
+  { id:'casey', name:'Casey', role:'Intern', accent:'#d9b12c', shade:'#a8891f',
+    hair:'#33302c', skin:'#f4d3ae', home:P.caseyHome, bg:{type:'desk',anim:'wait'},
+    tasks:[
+      { name:'Greet arrivals', phases:[{ at:P.caseyHome, dur:15, anim:'talk' }]},
+      { name:'Fetch coffee', phases:[
+        { at:P.machine, dur:BREW_MIN, anim:'wait', res:'machine', cup:true },
+        { at:P.jordanDeliver, dur:4, anim:'walk',
+          onDone:()=>{ res.jordanCoffee=true; toast('Casey delivered Jordan’s coffee'); } } ]},
+      { name:'Shadow meeting', phases:[
+        { at:P.meetingLobby, dur:15, anim:'sit', room:true,
+          need:p=> (meetingActivity()||p.needWait>75) ? '' : 'a meeting',
+          lingerWhile:()=>{ const a=people[0]; if(a.mode!=='normal') return false;
+                            const t=a.tasks[a.taskIndex]; return !!(t&&t.name==='Standup meeting'); } } ]},
+      { name:'Reorganize storage', phases:[{ roam:P.roamCasey, dur:12, anim:'walk' }]}
+    ]}
+];
+
+const people = [];
+const charsG = $('#characters');
+
+function buildPerson(def,i){
+  const g=document.createElementNS(NS,'g');
+  g.setAttribute('class','char');
+  g.setAttribute('data-anim','wait');
+  g.setAttribute('opacity','0');
+  g.style.setProperty('--acc',def.accent);
+  g.innerHTML =
+    '<title>'+def.name+' · '+def.role+'</title>'+
+    '<ellipse class="cshadow" cx="1" cy="8.5" rx="8" ry="2.6"/>'+
+    '<circle class="cglow" cx="0" cy="0" r="13"/>'+
+    '<g class="fig">'+
+      '<ellipse class="shoulders" cx="0" cy="2.5" rx="8.6" ry="6.4" fill="'+def.accent+'" stroke="'+def.shade+'"/>'+
+      '<circle class="hair" cx="0" cy="-3.4" r="5" fill="'+def.hair+'"/>'+
+      '<ellipse class="face" cx="0" cy="-1.6" rx="2.9" ry="2.2" fill="'+def.skin+'"/>'+
+    '</g>'+
+    '<g class="cup" style="display:none"><rect x="-11" y="-12" width="5" height="4.5" rx="1"/><path d="M-6 -10.5 h2.2"/></g>'+
+    '<g class="bubble" style="display:none"><rect x="-31" y="-36" width="62" height="16" rx="5"/><path d="M-4.5 -20.5 l4.5 5.5 4.5 -5.5"/><text x="0" y="-24.6"></text></g>'+
+    '<g class="tag"><rect x="-16" y="11" width="32" height="10.5" rx="5.2"/><text x="0" y="18.8">'+def.name.toUpperCase()+'</text></g>';
+  charsG.appendChild(g);
+  const p={
+    ...def, i, el:g,
+    bubbleEl:g.querySelector('.bubble'), bubbleText:g.querySelector('.bubble text'),
+    cupEl:g.querySelector('.cup'),
+    pos:P.entrance.slice(), mode:'enter', enterAt:0,
+    taskIndex:0, phaseIndex:0, phaseStarted:false, phaseElapsed:0, resumeElapsed:0,
+    flashed:false, roamIdx:0, chairPoint:null, seat:-1, cup:false,
+    lunched:false, lunchAt:0, lunchPhase:'', coffeeElapsed:0, eatElapsed:0,
+    lunchPending:false, saved:null, incSaved:null, incElapsed:0,
+    emgTarget:null, anim:'wait', bubbleShown:'', dealWon:true, yawnUntil:0, needWait:0
+  };
+  people.push(p);
+  return p;
+}
+PEOPLE.forEach(buildPerson);
+
+/* roster chips */
+$('#roster').innerHTML = PEOPLE.map(d=>
+  '<span class="chip"><i style="background:'+d.accent+'"></i>'+d.name+' <small>'+d.role+'</small></span>'
+).join('');
+
+/* ============================== rendering ============================= */
+function setAnim(p,a){
+  if(p.anim===a) return;
+  p.anim=a; p.el.setAttribute('data-anim',a);
+}
+function setBubble(p,txt){
+  if(p.bubbleShown===txt) return;
+  p.bubbleShown=txt;
+  if(txt){ p.bubbleEl.style.display=''; p.bubbleText.textContent=txt; }
+  else p.bubbleEl.style.display='none';
+}
+function setCup(p,on){
+  p.cup=on; p.cupEl.style.display=on?'':'none';
+}
+function render(p,now){
+  p.el.setAttribute('transform','translate('+p.pos[0].toFixed(1)+' '+p.pos[1].toFixed(1)+')');
+  if(p.yawnUntil>now && p.mode==='normal' && p.phaseStarted){
+    setAnim(p,'wait'); setBubble(p,'yawn…');
+  }
+}
+
+/* ============================== movement ============================== */
+function speedFor(p){
+  if(p.mode==='emg') return SPEED_RUSH;
+  if(p.mode==='enter') return SPEED_IN;
+  if(p.mode==='leave') return 260;
+  if(state.sim>=T_POST) return SPEED_PM;
+  return SPEED;
+}
+function stepTo(p,dest,dt){
+  if(reduced){ p.pos[0]=dest[0]; p.pos[1]=dest[1]; return true; }
+  const dx=dest[0]-p.pos[0], dy=dest[1]-p.pos[1];
+  const d=Math.hypot(dx,dy);
+  if(d<2){ p.pos[0]=dest[0]; p.pos[1]=dest[1]; return true; }
+  const s=Math.min(d, speedFor(p)*dt);
+  p.pos[0]+=dx/d*s; p.pos[1]+=dy/d*s;
+  return d-s<2;
+}
+
+/* ============================== task engine =========================== */
+function curTask(p){ return p.tasks[p.taskIndex]; }
+function curPhase(p){ const t=curTask(p); return t&&t.phases?t.phases[p.phaseIndex]:null; }
+
+function interrupt(p){ // release holdings, keep queue position for resume
+  if(p.phaseStarted){
+    const ph=curPhase(p);
+    if(ph){ if(ph.res) release(ph.res,p); if(ph.room||ph.roomStand) releaseRoom(p); }
+    p.phaseStarted=false; p.resumeElapsed=p.phaseElapsed; p.phaseElapsed=0;
+  }
+  if(p.mode==='lunch'){ release('machine',p); releaseTable(p); }
+  setBubble(p,'');
+}
+
+function endPhase(p,t,ph){
+  if(ph.res) release(ph.res,p);
+  if(ph.room||ph.roomStand) releaseRoom(p);
+  if(ph.onDone) ph.onDone(p);
+  p.phaseIndex++; p.phaseStarted=false; p.flashed=false; p.phaseElapsed=0;
+  if(p.phaseIndex>=t.phases.length) completeTask(p,t);
+}
+function completeTask(p,t){
+  setCup(p,false);
+  state.tasksDone++; state.counts[p.id]=(state.counts[p.id]||0)+1;
+  if(t.onComplete) t.onComplete(p);
+  p.taskIndex++; p.phaseIndex=0; p.phaseStarted=false; p.phaseElapsed=0; p.resumeElapsed=0; p.needWait=0;
+  if(p.lunchPending){ p.lunchPending=false; startLunch(p); }
+}
+
+function waitAtHome(p,dt,reason){
+  if(!atPoint(p,p.home)){ setAnim(p,'walk'); stepTo(p,p.home,dt); }
+  else setAnim(p,'wait');
+  setBubble(p,reason);
+}
+
+function updateNormal(p,dt,simDt,now){
+  const t=curTask(p);
+  if(t && t.kind==='lunch'){
+    if(p.lunched){ p.taskIndex++; return; }
+    startLunch(p); return;
+  }
+  if(state.sim>=T_WIND && !p.phaseStarted){ // wind-down: desks clear
+    if(!atPoint(p,p.home)){ setAnim(p,'walk'); stepTo(p,p.home,dt); }
+    else { setAnim(p,'sit'); setBubble(p,''); }
+    return;
+  }
+  if(!t){ // queue exhausted: background work until 5 PM
+    if(p.bg.type==='roam'){
+      const pt=p.bg.pts[p.roamIdx%p.bg.pts.length];
+      setAnim(p,'walk'); if(stepTo(p,pt,dt)) p.roamIdx++;
+    } else {
+      if(!atPoint(p,p.home)){ setAnim(p,'walk'); stepTo(p,p.home,dt); }
+      else setAnim(p,state.sim>=T_QUEUES?p.bg.anim:'wait');
+    }
+    return;
+  }
+  const ph=t.phases[p.phaseIndex];
+
+  if(!p.phaseStarted){
+    const reason = ph.need ? ph.need(p) : '';
+    if(reason){ p.needWait=(p.needWait||0)+simDt; waitAtHome(p,dt,reason); return; }
+    p.needWait=0;
+    if(ph.roam){
+      p.phaseStarted=true; p.phaseElapsed=p.resumeElapsed; p.resumeElapsed=0;
+      return;
+    }
+    if(!atPoint(p,ph.at)){ setAnim(p,'walk'); setBubble(p,''); stepTo(p,ph.at,dt); return; }
+    // at the workstation: claim shared resources
+    let block='';
+    if(ph.res && !claim(ph.res,p)) block = ph.res==='machine' ? 'coffee' : 'printer';
+    if(!block && ph.room && !claimRoom(p,false)) block='room busy';
+    if(!block && ph.roomStand && !claimRoom(p,true)) block='room busy';
+    if(block){
+      const q = ph.res ? res[ph.res].queue.indexOf(p.id) : 0;
+      const spots = ph.res==='machine' ? P.machineQueue : P.printerQueue;
+      const spot = spots[Math.min(Math.max(q,0),spots.length-1)];
+      if(!atPoint(p,spot)){ setAnim(p,'walk'); stepTo(p,spot,dt); } else setAnim(p,'wait');
+      setBubble(p,block);
+      return;
+    }
+    p.phaseStarted=true; p.phaseElapsed=p.resumeElapsed; p.resumeElapsed=0;
+    setBubble(p,'');
+    if(ph.onStart) ph.onStart(p);
+    return;
+  }
+
+  // phase in progress
+  if(ph.roam){
+    const pt=ph.roam[p.roamIdx%ph.roam.length];
+    setAnim(p,'walk'); if(stepTo(p,pt,dt)) p.roamIdx++;
+  } else {
+    const dest = (ph.room&&p.chairPoint) ? p.chairPoint : ph.at;
+    if(!atPoint(p,dest)){ setAnim(p,'walk'); stepTo(p,dest,dt); return; }
+    const a = typeof ph.anim==='function' ? ph.anim(p) : ph.anim;
+    setAnim(p,a);
+    if(ph.bubble){ const b=typeof ph.bubble==='function'?ph.bubble(p):ph.bubble; setBubble(p,b||''); }
+  }
+  p.phaseElapsed+=simDt;
+  if(ph.flashAt && !p.flashed && p.phaseElapsed>=ph.flashAt){
+    p.flashed=true; res.printer.flashUntil=now+900;
+    printerStatus('DONE','#7ba582');
+    $('#printerLight').classList.remove('flash'); void $('#printerLight').offsetWidth;
+    $('#printerLight').classList.add('flash');
+  }
+  if(p.phaseElapsed>=ph.dur){
+    if(ph.lingerWhile && ph.lingerWhile(p)) p.phaseElapsed=ph.dur;
+    else endPhase(p,t,ph);
+  }
+}
+
+/* ============================== lunch ================================= */
+function startLunch(p){
+  if(p.mode==='leave'||p.mode==='emg') return;
+  interrupt(p);
+  p.mode='lunch'; p.lunchPhase='go'; p.coffeeElapsed=0; p.eatElapsed=0;
+  p.lunched=true; setCup(p,false);
+}
+function updateLunch(p,dt,simDt){
+  if(p.lunchPhase==='go'){
+    setAnim(p,'walk');
+    if(stepTo(p,P.lobby[p.i],dt)) p.lunchPhase='coffee';
+    return;
+  }
+  if(p.lunchPhase==='coffee'){
+    if(!claim('machine',p)){
+      const q=res.machine.queue.indexOf(p.id);
+      const spot=P.machineQueue[Math.min(Math.max(q,0),P.machineQueue.length-1)];
+      if(!atPoint(p,spot)){ setAnim(p,'walk'); stepTo(p,spot,dt); } else setAnim(p,'wait');
+      setBubble(p,'coffee');
+      return;
+    }
+    setBubble(p,'');
+    if(!atPoint(p,P.machine)){ setAnim(p,'walk'); stepTo(p,P.machine,dt); return; }
+    setAnim(p,'wait');
+    p.coffeeElapsed+=simDt;
+    if(p.coffeeElapsed>=BREW_MIN){ release('machine',p); setCup(p,true); p.lunchPhase='table'; }
+    return;
+  }
+  if(p.lunchPhase==='table'){
+    if(!claimTable(p)){
+      if(!atPoint(p,P.tableWait)){ setAnim(p,'walk'); stepTo(p,P.tableWait,dt); } else setAnim(p,'wait');
+      setBubble(p,'table');
+      return;
+    }
+    setBubble(p,'');
+    if(!atPoint(p,P.stools[p.seat])){ setAnim(p,'walk'); stepTo(p,P.stools[p.seat],dt); return; }
+    p.lunchPhase='eat';
+    return;
+  }
+  if(p.lunchPhase==='eat'){
+    setAnim(p,'talk');
+    p.eatElapsed+=simDt;
+    if(p.eatElapsed>=EAT_MIN){
+      releaseTable(p); setCup(p,false);
+      p.mode='normal'; p.lunchPhase='';
+    }
+  }
+}
+
+/* ============================== incident ============================== */
+function alexInterruptible(){
+  const a=people[0];
+  if(a.mode!=='normal') return false;
+  const t=curTask(a);
+  return !(t&&t.protect&&a.phaseStarted);
+}
+function tryStartIncident(now){
+  if(alexInterruptible()) startIncident(now);
+  else state.incidentPending=true;
+}
+function startIncident(now){
+  const p=people[0];
+  interrupt(p);
+  p.mode='incident'; p.incElapsed=0;
+  $('#incRing').style.display='';
+  toast('Production incident — Alex is debugging');
+}
+function updateIncident(p,dt,simDt){
+  if(!atPoint(p,P.alexDesk)){ setAnim(p,'walk'); stepTo(p,P.alexDesk,dt); return; }
+  setAnim(p,'urgent');
+  p.incElapsed+=simDt;
+  if(p.incElapsed>=20){
+    p.mode='normal'; $('#incRing').style.display='none';
+    state.tasksDone++; state.counts[p.id]=(state.counts[p.id]||0)+1;
+    toast('Incident resolved');
+    if(p.lunchPending){ p.lunchPending=false; startLunch(p); }
+  }
+}
+
+/* ============================== emergency ============================= */
+function snapshot(p){
+  return { mode:p.mode, lunchPhase:p.lunchPhase, coffeeElapsed:p.coffeeElapsed,
+           eatElapsed:p.eatElapsed, cup:p.cup };
+}
+function restoreSnap(p,s){
+  p.mode=s.mode; p.lunchPhase=s.lunchPhase; p.coffeeElapsed=s.coffeeElapsed;
+  p.eatElapsed=s.eatElapsed; setCup(p,s.cup);
+  if(s.mode==='lunch' && (s.lunchPhase==='eat'||s.lunchPhase==='table')) p.lunchPhase='table';
+}
+function triggerEmergency(){
+  if(state.evt||state.dayComplete) return;
+  state.evt={phase:'go',at:performance.now()};
+  people.forEach(p=>{
+    p.saved=snapshot(p);
+    interrupt(p);
+    p.mode='emg'; p.emgTarget=P.emg[p.i].slice();
+  });
+  $('#emgRing').style.display='';
+  $('#btnMeeting').disabled=true;
+  toast('Emergency meeting — everyone to the Executive Corner');
+}
+function updateEmergency(p,dt){
+  if(state.evt.phase==='discuss'){ setAnim(p,'talk'); return; }
+  setAnim(p,'walk');
+  stepTo(p,p.emgTarget,dt);
+}
+function emergencyArrived(){
+  return people.every(p=>atPoint(p,p.emgTarget));
+}
+function finishEmergency(){
+  people.forEach(p=>{ if(p.saved){ restoreSnap(p,p.saved); p.saved=null; } });
+  state.evt=null;
+  $('#emgRing').style.display='none';
+  $('#btnMeeting').disabled=false;
+  toast('Meeting over — back to work');
+  if(state.lunchQueued){ state.lunchQueued=false; triggerLunch(); }
+}
+
+/* ============================== beats ================================= */
+function assignLunch(){
+  // Riley (ops) always eats last so the meeting room gets prepped first
+  const offs=[0,6,14,22];
+  for(let i=offs.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=offs[i]; offs[i]=offs[j]; offs[j]=t; }
+  let k=0;
+  people.forEach(p=>{ p.lunchAt = p.id==='riley' ? T_LUNCH+30 : T_LUNCH+offs[k++]; });
+  toast('Lunch wave — the kitchen queue is open');
+}
+
+/* ============================== day lifecycle ========================= */
+function finishDay(now){
+  state.dayComplete=true; state.overlayUntil=now+8000;
+  people.forEach(p=>{ interrupt(p); p.saved=null; p.mode='leave'; setCup(p,false); });
+  $('#dayStats').textContent=state.tasksDone+' tasks finished across the office';
+  $('#dayBreakdown').innerHTML=PEOPLE.map(d=>
+    '<li><span class="who"><i style="background:'+d.accent+'"></i>'+d.name+' · '+d.role+'</span><b>'+(state.counts[d.id]||0)+'</b></li>'
+  ).join('');
+  $('#dayNext').textContent='Day '+(state.day+1)+' begins at 9:00 AM…';
+  $('#dayOverlay').classList.add('show');
+  $('#dayOverlay').setAttribute('aria-hidden','false');
+  $('#btnMeeting').disabled=true; $('#btnLunch').disabled=true;
+}
+function resetDay(day){
+  state.sim=0; state.day=day; state.dayComplete=false; state.overlayUntil=0;
+  state.tasksDone=0; state.counts={};
+  state.incidentAt=90+Math.random()*300; state.incidentPending=false; state.incidentDone=false;
+  state.lunchAssigned=false; state.lunchQueued=false; state.evt=null;
+  resetResources();
+  printerStatus('BROKEN','#c0553f');
+  $('#beam').style.opacity='0';
+  $('#emgRing').style.display='none'; $('#incRing').style.display='none';
+  $('#dayOverlay').classList.remove('show');
+  $('#dayOverlay').setAttribute('aria-hidden','true');
+  $('#btnMeeting').disabled=false; $('#btnLunch').disabled=false;
+  const now=performance.now();
+  people.forEach((p,i)=>{
+    p.pos=P.entrance.slice(); p.mode='enter'; p.enterAt=now+250+i*550;
+    p.el.setAttribute('opacity','0');
+    p.taskIndex=0; p.phaseIndex=0; p.phaseStarted=false; p.phaseElapsed=0; p.resumeElapsed=0;
+    p.flashed=false; p.roamIdx=0; p.chairPoint=null; p.seat=-1;
+    p.lunched=false; p.lunchAt=0; p.lunchPhase=''; p.coffeeElapsed=0; p.eatElapsed=0;
+    p.lunchPending=false; p.saved=null; p.incSaved=null; p.yawnUntil=0; p.needWait=0;
+    setCup(p,false); setBubble(p,''); setAnim(p,'walk');
+  });
+  toast('Day '+day+' — 9:00 AM, doors open');
+}
+
+/* ============================== events ================================ */
+function triggerLunch(){
+  if(state.dayComplete) return;
+  if(state.evt){ state.lunchQueued=true; toast('Lunch queued — right after the meeting'); return; }
+  let n=0;
+  people.forEach(p=>{
+    if(p.mode==='leave'||p.mode==='emg'||p.mode==='lunch'||p.lunched) return;
+    const t=curTask(p);
+    if(p.mode==='incident' || (t&&t.protect&&p.phaseStarted)){ p.lunchPending=true; n++; return; }
+    startLunch(p); n++;
+  });
+  if(n) toast('Lunch break — kitchen queue forming');
+  else toast('Everyone has already eaten');
+}
+function togglePause(){
+  state.paused=!state.paused;
+  $('#pausedBadge').hidden=!state.paused;
+  $('#btnPause').textContent=state.paused?'Resume':'Pause';
+  $('#btnPause').setAttribute('aria-pressed',String(state.paused));
+  toast(state.paused?'Paused':'Resumed');
+}
+$('#btnMeeting').addEventListener('click',triggerEmergency);
+$('#btnLunch').addEventListener('click',triggerLunch);
+$('#btnPause').addEventListener('click',togglePause);
+$('#btnReset').addEventListener('click',()=>resetDay(1));
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){ e.preventDefault(); togglePause(); }
+  else if(e.key==='r'||e.key==='R'){ resetDay(1); }
+});
+let toastTimer=null;
+function toast(msg){
+  const el=$('#toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
+}
+
+/* ============================== HUD =================================== */
+function fmt(m){
+  const h=9+Math.floor(m/60), mm=Math.floor(m%60);
+  const ap=h>=12?'PM':'AM', hh=h>12?h-12:h;
+  return hh+':'+String(mm).padStart(2,'0')+' '+ap;
+}
+
+/* ============================== main loop ============================= */
+let last=performance.now(), frames=0, fpsAt=last;
+function frame(now){
+  requestAnimationFrame(frame);
+  const rawDt=Math.min(.05,Math.max(0,(now-last)/1000)); last=now;
+  frames++;
+  if(now-fpsAt>=1000){ $('#fps').textContent=String(frames); frames=0; fpsAt=now; }
+
+  const dt = state.paused?0:rawDt;
+  const simDt = (state.paused||state.dayComplete)?0:rawDt*RATE;
+  if(!state.paused&&!state.dayComplete) state.sim=Math.min(DAY_MIN,state.sim+simDt);
+
+  // timed beats
+  if(!state.lunchAssigned && state.sim>=T_LUNCH){ state.lunchAssigned=true; assignLunch(); }
+  if(state.sim>=state.incidentAt && !state.incidentDone){
+    state.incidentDone=true; tryStartIncident(now);
+  }
+  if(state.incidentPending && alexInterruptible()){ state.incidentPending=false; startIncident(now); }
+  if(!state.dayComplete && state.sim>=DAY_MIN) finishDay(now);
+  if(state.dayComplete && now>=state.overlayUntil) resetDay(state.day+1);
+
+  // emergency progression
+  if(state.evt){
+    if(state.evt.phase==='go' && (emergencyArrived() || now-state.evt.at>2600)){
+      state.evt.phase='discuss'; state.evt.discussAt=now;
+      people.forEach(p=>{ p.pos=p.emgTarget.slice(); });
+    }
+    if(state.evt.phase==='discuss' && now-state.evt.discussAt>=2000) finishEmergency();
+  }
+
+  // lunch wave triggers (staggered)
+  if(state.lunchAssigned && !state.dayComplete){
+    people.forEach(p=>{
+      if(p.mode==='normal' && !p.lunched && !p.lunchPending && state.sim>=p.lunchAt){
+        const t=curTask(p);
+        if(t&&t.protect&&p.phaseStarted) p.lunchPending=true;
+        else startLunch(p);
+      }
+    });
+  }
+
+  // afternoon yawns
+  if(state.sim>=T_SLUMP && state.sim<T_WIND && now>=state.yawnNext && !state.paused){
+    const eligible=people.filter(p=>p.mode==='normal'&&p.phaseStarted&&!p.bubbleShown);
+    if(eligible.length){
+      const p=eligible[Math.floor(Math.random()*eligible.length)];
+      p.yawnUntil=now+1500;
+    }
+    state.yawnNext=now+1400+Math.random()*1800;
+  }
+
+  // update people
+  people.forEach(p=>{
+    switch(p.mode){
+      case 'enter':
+        if(now<p.enterAt) break;
+        p.el.setAttribute('opacity','1');
+        setAnim(p,'walk');
+        if(stepTo(p,p.home,dt)) p.mode='normal';
+        break;
+      case 'emg':       updateEmergency(p,dt); break;
+      case 'lunch':     updateLunch(p,dt,simDt); break;
+      case 'incident':  updateIncident(p,dt,simDt); break;
+      case 'leave':
+        setAnim(p,'walk');
+        if(stepTo(p,P.exit,dt)) p.el.setAttribute('opacity','0');
+        break;
+      default:          updateNormal(p,dt,simDt,now);
+    }
+    render(p,now);
+  });
+
+  // ambient resource indicators
+  const brewing=!!res.machine.user;
+  $('#machineLight').setAttribute('fill',brewing?'#e0a13f':'#8a8578');
+  $('#steam').classList.toggle('on',brewing && !reduced);
+  if(res.printer.user && res.printer.fixed && now>res.printer.flashUntil) printerStatus('PRINTING','#7ba582');
+  else if(!res.printer.user && res.printer.fixed) printerStatus('READY','#c9a24b');
+  $('#clockHand').setAttribute('transform','rotate('+(state.sim/DAY_MIN*360).toFixed(1)+' 620 216)');
+
+  // HUD
+  $('#clock').textContent=fmt(state.sim);
+  $('#tasks').textContent=String(state.tasksDone);
+  $('#day').textContent=String(state.day);
+}
+
+resetDay(1);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The 9-to-5 — Office Life Simulator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #25272b;
+      --muted: #756f67;
+      --paper: #f8f5ee;
+      --edge: #cfc3b4;
+      --panel: #eee8de;
+      --accent: #bf6e47;
+      --floor-a: #e4d8c9;
+      --floor-b: #eee5d7;
+      --floor-c: #dedbd4;
+      --floor-d: #e9ddcd;
+      --floor-e: #ded4c9;
+      --floor-f: #e0d6c8;
+      --floor-g: #eadfce;
+      --floor-h: #d9d5cf;
+      --wall: #b9aa9a;
+      --desk: #b98e63;
+      --desk-edge: #765a42;
+      --charcoal: #55565b;
+      --bubble: #fffaf0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --ink: #f3eee5;
+        --muted: #b5aba0;
+        --paper: #292824;
+        --edge: #514a42;
+        --panel: #37332e;
+        --accent: #d68a61;
+        --floor-a: #5c5148;
+        --floor-b: #62594e;
+        --floor-c: #4b4b47;
+        --floor-d: #5c5045;
+        --floor-e: #554b45;
+        --floor-f: #554b43;
+        --floor-g: #625447;
+        --floor-h: #484844;
+        --wall: #827467;
+        --desk: #886448;
+        --desk-edge: #d0a37d;
+        --charcoal: #303136;
+        --bubble: #322f2b;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #e8e0d5;
+      color: var(--ink);
+      font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) { body { background: #1e1d1b; } }
+    main { min-height: 100vh; padding: 18px; display: grid; place-items: center; }
+    .frame {
+      width: min(1180px, 100%);
+      overflow: hidden;
+      border: 1px solid var(--edge);
+      border-radius: 16px;
+      background: var(--paper);
+      box-shadow: 0 18px 50px rgba(64, 48, 34, .16);
+    }
+    .mast {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid var(--edge);
+    }
+    .kicker { color: var(--accent); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 3px 0 0; font: 500 clamp(24px, 3vw, 36px)/1 Georgia, serif; letter-spacing: -.025em; }
+    .mast p { margin: 6px 0 0; color: var(--muted); }
+    #status { display: flex; gap: 16px; color: var(--muted); text-align: right; white-space: nowrap; }
+    .metric b { display: block; color: var(--ink); font-size: 18px; font-weight: 500; }
+    .office-wrap { padding: 18px; background: var(--panel); }
+    .office {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1.82;
+      border: 1px solid var(--wall);
+      background: var(--floor-b);
+    }
+    .floor { stroke: var(--wall); stroke-width: 2; }
+    .zone-label { fill: var(--muted); font-size: 11px; letter-spacing: .1em; }
+    .desk { fill: var(--desk); stroke: var(--desk-edge); stroke-width: 2; }
+    .whiteboard { fill: var(--bubble); stroke: var(--desk-edge); stroke-width: 2; }
+    .furniture { fill: var(--charcoal); }
+    .furniture-light { fill: var(--desk); stroke: var(--desk-edge); stroke-width: 2; }
+    .desk-label { fill: var(--bubble); font-size: 10px; }
+    .door { fill: var(--accent); }
+    .char { transform-box: fill-box; transform-origin: center; }
+    .char.walk { animation: bob .55s ease-in-out infinite alternate; }
+    .char.type { animation: type .42s ease-in-out infinite alternate; }
+    .char.talk { animation: talk .7s ease-in-out infinite alternate; }
+    .char.wait { animation: sway 1.3s ease-in-out infinite alternate; }
+    .char.celebrate { animation: celebrate .38s ease-in-out infinite alternate; }
+    .char.urgent .body { filter: drop-shadow(0 0 4px #ef5b4c); }
+    .char.out { opacity: .7; }
+    .char .body { stroke: #3b3837; stroke-width: 1; }
+    .char .badge { fill: var(--bubble); stroke: #413b35; stroke-width: 1; }
+    .bubble { fill: var(--bubble); stroke: #b7a692; stroke-width: 1; }
+    .bubble-text { fill: var(--ink); font-size: 11px; }
+    .event-ring { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4 8; }
+    .day-card { fill: var(--bubble); stroke: var(--accent); stroke-width: 2; }
+    .day-card-title { fill: var(--ink); font: 600 22px Georgia, serif; }
+    .day-card-copy { fill: var(--muted); font-size: 12px; }
+    .bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 18px;
+      border-top: 1px solid var(--edge);
+      background: var(--paper);
+    }
+    .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      padding: 9px 12px;
+      border: 1px solid var(--edge);
+      border-radius: 8px;
+      background: var(--bubble);
+      color: var(--ink);
+      cursor: pointer;
+      font: inherit;
+    }
+    button:hover, button:focus-visible { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 24%, transparent); outline-offset: 1px; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    .hint { color: var(--muted); font-size: 12px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    @keyframes bob { to { translate: 0 -2px; } }
+    @keyframes type { to { scale: 1 .94; } }
+    @keyframes talk { to { scale: 1.08 1; } }
+    @keyframes sway { to { rotate: 3deg; } }
+    @keyframes celebrate { to { scale: 1.25; } }
+    @media (max-width: 720px) {
+      main { padding: 0; }
+      .frame { border-radius: 0; }
+      .mast { align-items: flex-start; flex-direction: column; }
+      #status { width: 100%; justify-content: space-between; text-align: left; }
+      .office-wrap { padding: 7px; }
+      .bottom { align-items: flex-start; flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .001ms !important; }
+      .char { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="frame" aria-label="Real-time office simulator">
+      <header class="mast">
+        <div>
+          <div class="kicker">Studio 09 / live floor</div>
+          <h1>The 9-to-5</h1>
+          <p>Five people, shared resources, and one very small office.</p>
+        </div>
+        <div id="status" aria-label="Simulation status">
+          <div class="metric"><span>FPS</span><b id="fps">--</b></div>
+          <div class="metric"><span>TASKS DONE</span><b id="done">0</b></div>
+          <div class="metric"><span>SIM TIME</span><b id="time">9:00 AM</b></div>
+        </div>
+      </header>
+      <div class="office-wrap">
+        <svg class="office" viewBox="0 0 1000 550" role="img" aria-labelledby="office-title office-description">
+          <title id="office-title">Top-down office floor plan</title>
+          <desc id="office-description">Reception, engineering, meeting room, kitchen, executive corner, HR, sales, and storage. Five named characters move through the zones during a simulated workday.</desc>
+          <rect width="1000" height="550" fill="var(--floor-b)"/>
+          <rect class="floor" x="18" y="18" width="252" height="145" fill="var(--floor-a)"/>
+          <rect class="floor" x="270" y="18" width="712" height="145" fill="var(--floor-b)"/>
+          <rect class="floor" x="18" y="163" width="230" height="173" fill="var(--floor-c)"/>
+          <rect class="floor" x="248" y="163" width="400" height="173" fill="var(--floor-d)"/>
+          <rect class="floor" x="648" y="163" width="334" height="173" fill="var(--floor-e)"/>
+          <rect class="floor" x="18" y="336" width="202" height="196" fill="var(--floor-f)"/>
+          <rect class="floor" x="220" y="336" width="490" height="196" fill="var(--floor-g)"/>
+          <rect class="floor" x="710" y="336" width="272" height="196" fill="var(--floor-h)"/>
+          <rect class="door" x="480" y="532" width="40" height="8" rx="2"/>
+          <text class="zone-label" x="35" y="42">RECEPTION · INTERN DESKS</text>
+          <text class="zone-label" x="287" y="42">OPEN PLAN · ENGINEERING</text>
+          <text class="zone-label" x="35" y="188">MEETING ROOM 1</text>
+          <text class="zone-label" x="265" y="188">KITCHEN / BREAK ROOM</text>
+          <text class="zone-label" x="665" y="188">EXECUTIVE CORNER</text>
+          <text class="zone-label" x="35" y="362">HR DESK</text>
+          <text class="zone-label" x="238" y="362">SALES FLOOR</text>
+          <text class="zone-label" x="728" y="362">STORAGE</text>
+          <g aria-hidden="true">
+            <rect class="desk" x="50" y="72" width="74" height="32" rx="4"/><rect class="desk" x="156" y="72" width="74" height="32" rx="4"/>
+            <rect class="desk" x="340" y="72" width="100" height="35" rx="4"/><rect class="desk" x="500" y="72" width="100" height="35" rx="4"/><rect class="desk" x="660" y="72" width="100" height="35" rx="4"/><rect class="desk" x="820" y="72" width="100" height="35" rx="4"/>
+            <rect class="whiteboard" x="760" y="28" width="165" height="27" rx="3"/><rect class="whiteboard" x="55" y="235" width="120" height="54" rx="4"/>
+            <rect class="furniture" x="300" y="235" width="115" height="38" rx="6"/><rect class="furniture" x="465" y="235" width="115" height="38" rx="6"/><circle class="furniture" cx="430" cy="300" r="28"/><circle class="furniture" cx="520" cy="300" r="28"/>
+            <rect class="furniture-light" x="710" y="240" width="150" height="52" rx="5"/>
+            <rect class="desk" x="55" y="405" width="120" height="38" rx="4"/><rect class="desk" x="280" y="405" width="112" height="38" rx="4"/><rect class="desk" x="465" y="405" width="112" height="38" rx="4"/>
+            <rect class="desk" x="620" y="405" width="68" height="38" rx="4"/><rect class="furniture" x="770" y="398" width="115" height="24" rx="3"/><rect class="furniture" x="770" y="448" width="115" height="24" rx="3"/><rect class="furniture" x="905" y="390" width="34" height="85" rx="4"/>
+            <circle fill="#67836b" cx="289" cy="288" r="17"/><circle fill="#67836b" cx="942" cy="48" r="17"/>
+            <text class="desk-label" x="73" y="92">FRONT DESK</text><text class="desk-label" x="366" y="93">ENGINEERING</text><text class="desk-label" x="735" y="270">CEO</text><text class="desk-label" x="84" y="427">PEOPLE</text><text class="desk-label" x="305" y="427">SALES</text><text class="desk-label" x="790" y="414">PRINTER</text><text class="desk-label" x="915" y="435" transform="rotate(90 915 435)">SUPPLIES</text>
+            <text class="desk-label" x="802" y="463" id="printer-status">READY</text>
+          </g>
+          <g id="characters"></g>
+          <g id="effects"></g>
+        </svg>
+      </div>
+      <footer class="bottom">
+        <div class="buttons">
+          <button id="meeting" type="button">Emergency Meeting</button>
+          <button id="lunch" type="button">Lunch Break</button>
+          <button id="pause" type="button" aria-pressed="false">Pause</button>
+          <button id="reset" type="button">Reset day</button>
+        </div>
+        <div class="hint" id="controls-hint">Space pause / resume · R reset · reduced motion skips walking animations.</div>
+      </footer>
+      <div id="live" class="sr-only" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+  <script>
+    (() => {
+      'use strict';
+
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const DAY_MINUTES = 480;
+      const MORNING_START = 30;
+      const SIM_MINUTES_PER_SECOND = 32;
+      const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
+      let reducedMotion = reducedQuery.matches;
+      const svg = document.querySelector('.office');
+      const charsEl = document.querySelector('#characters');
+      const effectsEl = document.querySelector('#effects');
+      const $ = (selector) => document.querySelector(selector);
+
+      const points = {
+        entrance: [500, 545], reception: [125, 120], open: [390, 120], meeting: [112, 270],
+        kitchen: [425, 298], exec: [790, 300], hr: [115, 462], sales: [338, 462], storage: [830, 505], exit: [500, 558]
+      };
+      const deskPoints = { alex: [390, 120], sam: [338, 462], jordan: [115, 462], riley: [830, 505], casey: [125, 120] };
+      const meetingPoints = [[92, 270], [123, 270], [153, 270], [92, 305], [123, 305], [153, 305]];
+      const execPoints = [[760, 280], [785, 280], [810, 280], [760, 315], [785, 315]];
+
+      const people = [
+        { id: 'alex', name: 'Alex', role: 'Engineer', accent: '#4c78b9', start: 'open', tasks: [
+          { name: 'Code review', zone: 'open', duration: 30, anim: 'type', requires: 'alexCoffee' },
+          { name: 'Standup meeting', zone: 'meeting', duration: 15, anim: 'talk', requires: 'standup' },
+          { name: 'Lunch', zone: 'kitchen', duration: 60, anim: 'talk', builtInLunch: true },
+          { name: 'Debug incident', zone: 'open', duration: 20, anim: 'urgent', incident: true }
+        ] },
+        { id: 'sam', name: 'Sam', role: 'Sales', accent: '#5b9a70', start: 'sales', tasks: [
+          { name: 'Cold calls', zone: 'sales', duration: 20, anim: 'talk' },
+          { name: 'Demo prep', zone: 'sales', duration: 15, anim: 'type' },
+          { name: 'Presentation', zone: 'meeting', duration: 25, anim: 'talk', requires: 'projector', protected: true },
+          { name: 'Close deal', zone: 'sales', duration: 10, anim: 'celebrate' },
+          { name: 'Update CRM', zone: 'sales', duration: 10, anim: 'type' }
+        ] },
+        { id: 'jordan', name: 'Jordan', role: 'HR', accent: '#c5923f', start: 'hr', tasks: [
+          { name: 'Review resumes', zone: 'hr', duration: 25, anim: 'type' },
+          { name: 'Interview prep', zone: 'hr', duration: 15, anim: 'wait' },
+          { name: 'Conduct interview', zone: 'meeting', duration: 20, anim: 'talk', requires: 'interview', protected: true },
+          { name: 'File paperwork', zone: 'hr', duration: 12, anim: 'type', requires: 'printer' }
+        ] },
+        { id: 'riley', name: 'Riley', role: 'Ops', accent: '#d26f3f', start: 'storage', tasks: [
+          { name: 'Restock supplies', zone: 'storage', duration: 15, anim: 'walk' },
+          { name: 'Fix printer', zone: 'storage', duration: 12, anim: 'urgent', onComplete: () => { state.printerFixed = true; } },
+          { name: 'Prep meeting room', zone: 'meeting', duration: 10, anim: 'type', onComplete: () => { state.roomReady = true; state.projectorOn = true; } },
+          { name: 'Coffee delivery', zone: 'kitchen', duration: 8, anim: 'walk', usesCoffeeMachine: true, onComplete: () => { state.coffeeTokens += 1; } }
+        ] },
+        { id: 'casey', name: 'Casey', role: 'Intern', accent: '#d6ad32', start: 'reception', tasks: [
+          { name: 'Greet arrivals', zone: 'reception', duration: 15, anim: 'talk' },
+          { name: 'Fetch coffee', zone: 'kitchen', duration: 10, anim: 'walk', usesCoffeeMachine: true, onComplete: () => { state.jordanCoffee = true; } },
+          { name: 'Shadow meeting', zone: 'meeting', duration: 15, anim: 'wait', requires: 'meetingHappening' },
+          { name: 'Reorganize storage', zone: 'storage', duration: 12, anim: 'walk' }
+        ] }
+      ];
+
+      const state = {
+        sim: 0, paused: false, done: 0, printerFixed: false, printerBusy: null, printerFlashUntil: 0,
+        coffeeBusy: null, coffeeTokens: 0, jordanCoffee: false, tableSeats: 0, roomReady: false, projectorOn: false,
+        meetingOccupants: new Set(), event: null, lunchRequested: false, dayComplete: false, dayCompleteAt: 0,
+        incidentAt: 205, liveMessage: '', lastAnnouncement: ''
+      };
+      const dom = {};
+
+      function characterSvg(person) {
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('class', 'char');
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('role', 'img');
+        g.innerHTML = `<title>${person.name}, ${person.role}</title>
+          <ellipse cx="0" cy="10" rx="11" ry="3" fill="#7f6a54" opacity=".28"/>
+          <g class="body"><circle cx="0" cy="-9" r="5" fill="#f4c9a5"/><path d="M-7 -2Q0 -7 7 -2L6 8Q0 12-6 8Z" fill="${person.accent}"/>
+            <path d="M-5 8L-7 14M5 8L7 14M-7 0L-12 6M7 0L12 6" fill="none" stroke="#3b3837" stroke-width="2"/>
+          </g><rect class="badge" x="8" y="-16" width="27" height="10" rx="3"/><text x="21.5" y="-8.5" text-anchor="middle" font-size="5" fill="#333">${person.name}</text>
+          <g class="bubble" opacity="0"><rect x="-21" y="-40" width="42" height="16" rx="5"/><path d="M-4-24l4 4 4-4"/><text class="bubble-text" x="0" y="-29" text-anchor="middle">WAIT</text></g>`;
+        charsEl.appendChild(g);
+        dom[person.id] = g;
+      }
+      people.forEach(characterSvg);
+
+      function pos(zone) { return points[zone] || points.open; }
+      function anchor(person, zone) {
+        if (zone === 'meeting') return meetingPoints[state.meetingOccupants.size % meetingPoints.length];
+        if (zone === 'exec') return execPoints[people.findIndex((p) => p.id === person.id) % execPoints.length];
+        return deskPoints[person.id] && zone === person.start ? deskPoints[person.id] : pos(zone);
+      }
+      function distance(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+      function setClass(person, className) {
+        dom[person.id].setAttribute('class', `char ${className}`);
+      }
+      function setBubble(person, message) {
+        const bubble = dom[person.id].querySelector('.bubble');
+        bubble.setAttribute('opacity', message ? '1' : '0');
+        if (message) bubble.querySelector('.bubble-text').textContent = message;
+      }
+      function move(person, dt, speed = 1.4) {
+        const d = distance(person.pos, person.target);
+        if (d <= 1) { person.pos = [...person.target]; return true; }
+        if (reducedMotion) { person.pos = [...person.target]; }
+        else {
+          const step = Math.min(d, dt * 62 * speed);
+          person.pos = [person.pos[0] + (person.target[0] - person.pos[0]) / d * step, person.pos[1] + (person.target[1] - person.pos[1]) / d * step];
+        }
+        return distance(person.pos, person.target) <= 1;
+      }
+      function renderPerson(person) {
+        dom[person.id].setAttribute('transform', `translate(${person.pos[0]} ${person.pos[1]})`);
+        const task = person.tasks[person.taskIndex];
+        const status = person.mode === 'out' ? 'leaving' : person.mode === 'emergency' ? 'in an emergency meeting' : person.mode === 'lunch' ? 'on lunch break' : task ? `${task.name}${person.blocked ? `, waiting for ${person.blocked}` : ''}` : 'idle';
+        dom[person.id].setAttribute('aria-label', `${person.name}, ${person.role}: ${status}`);
+      }
+
+      function resetPerson(person) {
+        person.pos = [...points.entrance]; person.target = [...pos(person.start)]; person.arrived = false; person.mode = 'entering';
+        person.taskIndex = 0; person.taskElapsed = 0; person.taskStarted = false; person.blocked = ''; person.resource = null; person.afterTaskLunch = false;
+        person.saved = null; person.lunch = null; renderPerson(person); setClass(person, 'walk'); setBubble(person, '');
+      }
+
+      function taskDone(person) {
+        const task = person.tasks[person.taskIndex];
+        if (!task) return;
+        if (person.resource === 'coffee') state.coffeeBusy = null;
+        if (person.resource === 'printer') { state.printerBusy = null; state.printerFlashUntil = performance.now() + 600; }
+        if (person.resource === 'table') state.tableSeats = Math.max(0, state.tableSeats - 1);
+        if (task.onComplete) task.onComplete();
+        if (!task.builtInLunch) state.done += 1;
+        if (person.afterTaskLunch) { person.afterTaskLunch = false; person.taskIndex += 1; person.taskElapsed = 0; person.taskStarted = false; enterLunch(person); return; }
+        person.taskIndex += 1; person.taskElapsed = 0; person.taskStarted = false; person.blocked = ''; person.resource = null;
+      }
+
+      function resourceReady(person, task) {
+        if (task.requires === 'alexCoffee' && state.coffeeTokens < 1) return 'coffee';
+        if (task.requires === 'interview' && !state.jordanCoffee) return 'Jordan’s coffee';
+        if (task.requires === 'projector' && !state.projectorOn) return 'projector';
+        if (task.requires === 'printer' && !state.printerFixed) return 'printer repair';
+        if (task.requires === 'standup' && !state.roomReady) return 'room setup';
+        if (task.requires === 'standup' && ![...state.meetingOccupants].some((id) => id !== person.id) && state.sim < 160) return 'a teammate';
+        if (task.requires === 'meetingHappening' && state.meetingOccupants.size === 0) return 'meeting';
+        if (task.usesCoffeeMachine && state.coffeeBusy && state.coffeeBusy !== person.id) return 'coffee machine';
+        if (task.name === 'File paperwork' && state.printerBusy && state.printerBusy !== person.id) return 'printer queue';
+        if (task.builtInLunch && state.tableSeats >= 3) return 'kitchen table';
+        if (task.zone === 'meeting' && state.meetingOccupants.size >= 6) return 'meeting chairs';
+        if (task.zone === 'meeting' && !state.roomReady && task.name !== 'Prep meeting room') return 'room setup';
+        if (task.zone === 'meeting' && state.meetingOccupants.has(person.id)) return '';
+        if (task.requires === 'alexCoffee' && state.coffeeTokens > 0) return '';
+        return '';
+      }
+
+      function acquireResources(person, task) {
+        if (task.usesCoffeeMachine) { state.coffeeBusy = person.id; person.resource = 'coffee'; }
+        if (task.name === 'File paperwork') { state.printerBusy = person.id; person.resource = 'printer'; }
+        if (task.builtInLunch) { state.tableSeats += 1; person.resource = 'table'; }
+        if (task.zone === 'meeting') state.meetingOccupants.add(person.id);
+        if (task.requires === 'alexCoffee') state.coffeeTokens -= 1;
+        if (task.requires === 'interview') state.jordanCoffee = false;
+      }
+
+      function startTask(person, task) {
+        const reason = resourceReady(person, task);
+        if (reason) { person.blocked = reason; setClass(person, 'wait'); setBubble(person, reason.toUpperCase()); return false; }
+        acquireResources(person, task); person.taskStarted = true; person.blocked = ''; setBubble(person, '');
+        return true;
+      }
+
+      function enterLunch(person) {
+        if (person.mode === 'lunch') return;
+        person.mode = 'lunch'; person.lunch = { phase: 'move', coffeeElapsed: 0, eatElapsed: 0 }; person.target = [...pos('kitchen')]; person.blocked = '';
+      }
+      function finishLunch(person) {
+        if (person.resource === 'table') state.tableSeats = Math.max(0, state.tableSeats - 1);
+        person.resource = null; person.mode = 'normal'; person.lunch = null; person.target = [...anchor(person, person.tasks[person.taskIndex]?.zone || person.start)]; setBubble(person, '');
+      }
+      function updateLunch(person, dt, simDelta) {
+        const lunch = person.lunch;
+        if (!move(person, dt, 1.2)) { setClass(person, 'walk'); return; }
+        if (lunch.phase === 'move') lunch.phase = 'coffee';
+        if (lunch.phase === 'coffee') {
+          if (!state.coffeeBusy || state.coffeeBusy === person.id) {
+            if (!person.resource) { state.coffeeBusy = person.id; person.resource = 'coffee'; }
+            lunch.coffeeElapsed += simDelta;
+            setClass(person, 'wait');
+            if (lunch.coffeeElapsed >= 5) { state.coffeeBusy = null; person.resource = null; lunch.phase = 'table'; }
+          } else { person.blocked = 'coffee machine'; setClass(person, 'wait'); setBubble(person, 'COFFEE'); }
+          return;
+        }
+        if (lunch.phase === 'table') {
+          if (state.tableSeats < 3) { state.tableSeats += 1; person.resource = 'table'; lunch.phase = 'eat'; person.blocked = ''; setBubble(person, ''); }
+          else { person.blocked = 'table'; setClass(person, 'wait'); setBubble(person, 'TABLE'); return; }
+        }
+        if (lunch.phase === 'eat') {
+          lunch.eatElapsed += simDelta; setClass(person, 'talk');
+          if (lunch.eatElapsed >= 60) finishLunch(person);
+        }
+      }
+
+      function updateNormal(person, dt, simDelta) {
+        if (!person.arrived) {
+          setClass(person, 'walk'); setBubble(person, '');
+          if (move(person, dt, 1.35)) { person.arrived = true; person.mode = 'normal'; }
+          return;
+        }
+        if (state.sim < MORNING_START) { person.mode = 'normal'; setClass(person, 'wait'); setBubble(person, '9:30'); return; }
+        if (person.taskIndex >= person.tasks.length) { person.mode = 'normal'; person.target = [...deskPoints[person.id]]; setClass(person, 'wait'); setBubble(person, ''); move(person, dt); return; }
+        const task = person.tasks[person.taskIndex];
+        if (task.incident && state.sim < state.incidentAt) { setClass(person, 'wait'); setBubble(person, '3:25'); return; }
+        if (!person.taskStarted) {
+          person.target = [...anchor(person, task.zone)];
+          if (!move(person, dt)) { setClass(person, 'walk'); setBubble(person, ''); return; }
+          if (!startTask(person, task)) return;
+        }
+        person.taskElapsed += simDelta; setClass(person, task.anim); setBubble(person, '');
+        if (person.resource === 'coffee' && person.taskElapsed >= 5) { state.coffeeBusy = null; person.resource = 'coffeeTask'; }
+        if (person.resource === 'printer' && person.taskElapsed >= 8) { state.printerBusy = null; state.printerFlashUntil = performance.now() + 600; person.resource = 'paperwork'; $('#printer-status').textContent = 'DONE'; }
+        if (task.name === 'Fix printer' && Math.floor(person.taskElapsed) % 4 === 0) $('#printer-status').textContent = 'WORKING';
+        if (person.taskElapsed >= task.duration) {
+          if (task.zone === 'meeting') state.meetingOccupants.delete(person.id);
+          taskDone(person);
+          if (task.name === 'Fix printer') $('#printer-status').textContent = 'READY';
+        }
+      }
+
+      function updateEmergency(person, dt) {
+        if (state.event.phase === 'discussion') { person.pos = [...execPoints[people.findIndex((p) => p.id === person.id) % execPoints.length]]; setClass(person, 'talk'); setBubble(person, ''); return; }
+        person.target = [...execPoints[people.findIndex((p) => p.id === person.id) % execPoints.length]]; setClass(person, 'walk'); setBubble(person, '');
+        if (move(person, dt, 1.8)) state.event.arrived.add(person.id);
+        if (state.event.arrived.size === people.length) { state.event.phase = 'discussion'; state.event.endsAt = performance.now() + 2000; }
+      }
+
+      function triggerEmergency() {
+        if (state.event || state.dayComplete) return;
+        state.event = { type: 'meeting', phase: 'rushing', arrived: new Set(), endsAt: 0 };
+        people.forEach((person) => { person.saved = { mode: person.mode, taskElapsed: person.taskElapsed, taskStarted: person.taskStarted, resource: person.resource, lunch: person.lunch ? { ...person.lunch } : null }; if (person.resource === 'coffee') state.coffeeBusy = null; if (person.resource === 'printer') state.printerBusy = null; if (person.resource === 'table') state.tableSeats = Math.max(0, state.tableSeats - 1); state.meetingOccupants.delete(person.id); person.resource = null; person.mode = 'emergency'; });
+        announce('Emergency meeting called. Everyone is heading to the executive corner.');
+      }
+
+      function triggerLunch() {
+        if (state.dayComplete) return;
+        if (state.event) { state.lunchRequested = true; announce('Lunch break queued until the emergency meeting ends.'); return; }
+        state.lunchRequested = true;
+        people.forEach((person) => {
+          if (person.mode === 'out' || person.mode === 'emergency' || person.mode === 'lunch') return;
+          if (!person.arrived) { person.arrived = true; person.mode = 'normal'; }
+          const task = person.tasks[person.taskIndex];
+          if (task && person.taskStarted && task.protected) person.afterTaskLunch = true;
+          else enterLunch(person);
+        });
+        announce('Lunch break called. The kitchen queue is open.');
+      }
+
+      function finishEmergency() {
+        people.forEach((person) => {
+          if (!person.saved) return;
+          const saved = person.saved;
+          person.mode = saved.mode === 'entering' ? 'normal' : saved.mode;
+          person.taskElapsed = saved.taskElapsed; person.taskStarted = saved.taskStarted; person.resource = null;
+          if (saved.mode === 'lunch') {
+            person.lunch = saved.lunch || { phase: 'move', coffeeElapsed: 0, eatElapsed: 0 };
+            if (saved.resource === 'coffee') person.lunch.phase = 'coffee';
+            if (saved.resource === 'table') person.lunch.phase = 'table';
+            person.target = [...pos('kitchen')];
+          } else {
+            if (['coffee', 'printer', 'table'].includes(saved.resource)) person.taskStarted = false;
+            const task = person.tasks[person.taskIndex]; person.target = [...anchor(person, task?.zone || person.start)];
+          }
+          person.saved = null;
+        });
+        state.event = null;
+        announce('Emergency meeting over. Queues resumed.');
+        if (state.lunchRequested) { state.lunchRequested = false; people.forEach((person) => { if (person.mode === 'normal' && person.arrived) enterLunch(person); }); announce('Lunch break started.'); }
+      }
+
+      function finishDay(now) {
+        if (state.dayComplete) return;
+        state.dayComplete = true; state.dayCompleteAt = now + 1500;
+        people.forEach((person) => { person.mode = 'out'; person.target = [...points.exit]; person.taskStarted = false; person.resource = null; setBubble(person, ''); });
+        announce(`Day complete — ${state.done} tasks finished.`);
+      }
+      function resetDay() {
+        state.sim = 0; state.done = 0; state.printerFixed = false; state.printerBusy = null; state.coffeeBusy = null; state.coffeeTokens = 0; state.jordanCoffee = false; state.tableSeats = 0; state.roomReady = false; state.projectorOn = false; state.meetingOccupants.clear(); state.event = null; state.lunchRequested = false; state.dayComplete = false; state.dayCompleteAt = 0; state.incidentAt = 165 + Math.floor(Math.random() * 180); $('#printer-status').textContent = 'READY';
+        people.forEach(resetPerson); announce('New workday: everyone is walking in.');
+      }
+
+      function renderEffects() {
+        effectsEl.innerHTML = '';
+        if (state.event) { const ring = document.createElementNS(SVG_NS, 'circle'); ring.setAttribute('class', 'event-ring'); ring.setAttribute('cx', '785'); ring.setAttribute('cy', '300'); ring.setAttribute('r', '57'); effectsEl.appendChild(ring); }
+        if (state.dayComplete) {
+          effectsEl.innerHTML += `<rect class="day-card" x="335" y="212" width="330" height="105" rx="10"/><text class="day-card-title" x="500" y="252" text-anchor="middle">Day complete</text><text class="day-card-copy" x="500" y="277" text-anchor="middle">${state.done} tasks finished · resetting at 9:00 AM</text>`;
+        }
+      }
+      function announce(message) { state.liveMessage = message; $('#live').textContent = message; }
+      function timeLabel() { const minutes = Math.min(DAY_MINUTES, Math.floor(state.sim)); const hour24 = 9 + Math.floor(minutes / 60); const hour = hour24 > 12 ? hour24 - 12 : hour24; return `${hour}:${String(minutes % 60).padStart(2, '0')} ${hour24 >= 12 ? 'PM' : 'AM'}`; }
+      function loop(now) {
+        const dt = Math.min(.05, Math.max(0, (now - loop.last) / 1000)); loop.last = now; loop.frames += 1;
+        if (now - loop.fpsAt >= 1000) { $('#fps').textContent = String(loop.frames); loop.frames = 0; loop.fpsAt = now; }
+        const simDelta = state.paused || state.dayComplete ? 0 : dt * SIM_MINUTES_PER_SECOND;
+        if (!state.paused && !state.dayComplete) state.sim += simDelta;
+        if (state.sim >= DAY_MINUTES) { state.sim = DAY_MINUTES; finishDay(now); }
+        if (state.event?.phase === 'discussion' && now >= state.event.endsAt) finishEmergency();
+        if (state.dayComplete && now >= state.dayCompleteAt) resetDay();
+        people.forEach((person) => {
+          if (person.mode === 'emergency') updateEmergency(person, dt);
+          else if (person.mode === 'lunch') updateLunch(person, dt, simDelta);
+          else if (person.mode === 'out') { setClass(person, 'walk out'); move(person, dt, 1.25); }
+          else updateNormal(person, dt, simDelta);
+          renderPerson(person);
+        });
+        $('#time').textContent = timeLabel(); $('#done').textContent = String(state.done); renderEffects();
+        requestAnimationFrame(loop);
+      }
+      loop.last = performance.now(); loop.frames = 0; loop.fpsAt = loop.last;
+
+      $('#meeting').addEventListener('click', triggerEmergency);
+      $('#lunch').addEventListener('click', triggerLunch);
+      $('#pause').addEventListener('click', () => { state.paused = !state.paused; $('#pause').textContent = state.paused ? 'Resume' : 'Pause'; $('#pause').setAttribute('aria-pressed', String(state.paused)); announce(state.paused ? 'Simulation paused.' : 'Simulation resumed.'); });
+      $('#reset').addEventListener('click', resetDay);
+      addEventListener('keydown', (event) => {
+        if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement) return;
+        if (event.code === 'Space') { event.preventDefault(); $('#pause').click(); }
+        if (event.key.toLowerCase() === 'r') resetDay();
+      });
+      reducedQuery.addEventListener?.('change', (event) => { reducedMotion = event.matches; });
+      resetDay(); requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Petri Dish — Emergent Life Simulation</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+
+        #canvas-wrapper {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #sidebar {
+            width: 280px;
+            background: linear-gradient(180deg, #16213e 0%, #0f0f23 100%);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border-left: 1px solid #333;
+        }
+
+        #sidebar h1 {
+            font-size: 20px;
+            color: #4ecdc4;
+            text-align: center;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+        }
+
+        .control-group {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        .control-group h3 {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 8px;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .btn:last-child {
+            margin-bottom: 0;
+        }
+
+        .btn-prey {
+            background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+            color: white;
+        }
+
+        .btn-predator {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            color: white;
+        }
+
+        .btn-pause {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+        }
+
+        .btn-pause.paused {
+            background: linear-gradient(135deg, #f39c12 0%, #d68910 100%);
+        }
+
+        .btn-reset {
+            background: linear-gradient(135deg, #9b59b6 0%, #8e44ad 100%);
+            color: white;
+        }
+
+        .btn-count {
+            display: inline-block;
+            background: rgba(0,0,0,0.2);
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-left: 8px;
+            font-size: 12px;
+        }
+
+        .slider-group {
+            margin-top: 10px;
+        }
+
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .slider-group label span {
+            color: #4ecdc4;
+            font-weight: bold;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #333;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #4ecdc4;
+            cursor: pointer;
+        }
+
+        #chart-wrapper {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: auto;
+        }
+
+        #chart-wrapper h3 {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        #chart-canvas {
+            width: 100%;
+            height: 150px;
+            border-radius: 5px;
+            background: #0a0a15;
+        }
+
+        #chart-legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 10px;
+            font-size: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .legend-prey { background: #2ecc71; }
+        .legend-predator { background: #e74c3c; }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            padding: 15px 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            z-index: 10;
+        }
+
+        #hud span { color: #4ecdc4; font-weight: bold; }
+
+        #agent-count {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 10;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * { animation: none !important; transition: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="canvas-wrapper">
+            <canvas id="petri"></canvas>
+            <div id="hud">FPS: <span id="fps">60</span></div>
+            <div id="agent-count">
+                Prey: <span id="prey-count">30</span> ·
+                Predators: <span id="pred-count">5</span>
+            </div>
+        </div>
+
+        <div id="sidebar">
+            <h1>Petri Dish</h1>
+
+            <div class="control-group">
+                <h3>Add Life</h3>
+                <button class="btn btn-prey" id="btn-add-prey">
+                    Add Prey <span class="btn-count" id="prey-btn-count">0</span>
+                </button>
+                <button class="btn btn-predator" id="btn-add-predator">
+                    Add Predator <span class="btn-count" id="pred-btn-count">0</span>
+                </button>
+            </div>
+
+            <div class="control-group">
+                <h3>Simulation</h3>
+                <button class="btn btn-pause" id="btn-pause">Pause</button>
+                <button class="btn btn-reset" id="btn-reset">Reset</button>
+            </div>
+
+            <div class="control-group">
+                <div class="slider-group">
+                    <label>
+                        Speed
+                        <span id="speed-value">1.0x</span>
+                    </label>
+                    <input type="range" id="speed-slider" min="0.25" max="4" step="0.25" value="1">
+                </div>
+            </div>
+
+            <div id="chart-wrapper">
+                <h3>Population Over Time</h3>
+                <canvas id="chart-canvas"></canvas>
+                <div id="chart-legend">
+                    <div class="legend-item">
+                        <div class="legend-dot legend-prey"></div>
+                        Prey
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot legend-predator"></div>
+                        Predators
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // PETRI DISH — EMERGENT LIFE SIMULATION
+        // ============================================
+
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Canvas setup
+        const canvas = document.getElementById('petri');
+        const ctx = canvas.getContext('2d');
+        const chartCanvas = document.getElementById('chart-canvas');
+        const chartCtx = chartCanvas.getContext('2d');
+
+        // Configuration
+        const CONFIG = {
+            initialPrey: 30,
+            initialPredators: 5,
+            preyRadius: 4,
+            predatorRadius: 7,
+            preySpeed: 2,
+            predatorSpeed: 1.2,
+            preyEnergy: 100,
+            predatorEnergy: 150,
+            energyFromFood: 50,
+            reproductionThreshold: 100,
+            reproductionChance: 0.01,
+            foodSpawnRate: 0.1,
+            maxFood: 50,
+            trailLength: 5
+        };
+
+        // State
+        let prey = [];
+        let predators = [];
+        let food = [];
+        let paused = false;
+        let speed = 1;
+        let populationHistory = [];
+
+        // Dish properties
+        const DISH_RADIUS = Math.min(window.innerWidth, window.innerHeight) * 0.4;
+
+        // Resize handler
+        function resize() {
+            const wrapper = canvas.parentElement;
+            const size = Math.min(wrapper.clientWidth - 40, wrapper.clientHeight - 40);
+            canvas.width = size;
+            canvas.height = size;
+            chartCanvas.width = chartCanvas.parentElement.clientWidth - 30;
+            chartCanvas.height = 150;
+        }
+
+        // ============================================
+        // AGENT CLASSES
+        // ============================================
+
+        class Agent {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+                this.energy = CONFIG.preyEnergy;
+                this.trail = [];
+                this.age = 0;
+            }
+
+            update(deltaTime) {
+                // Store trail
+                if (!reducedMotion) {
+                    this.trail.push({ x: this.x, y: this.y });
+                    if (this.trail.length > CONFIG.trailLength) {
+                        this.trail.shift();
+                    }
+                }
+
+                // Random movement with drift
+                this.vx += (Math.random() - 0.5) * 0.5;
+                this.vy += (Math.random() - 0.5) * 0.5;
+
+                // Limit speed
+                const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+                const maxSpeed = this instanceof Predator ? CONFIG.predatorSpeed : CONFIG.preySpeed;
+                if (speed > maxSpeed) {
+                    this.vx = (this.vx / speed) * maxSpeed;
+                    this.vy = (this.vy / speed) * maxSpeed;
+                }
+
+                // Move
+                this.x += this.vx * deltaTime * 60;
+                this.y += this.vy * deltaTime * 60;
+
+                // Bounce off dish edge
+                const distFromCenter = Math.sqrt(this.x * this.x + this.y * this.y);
+                const maxDist = DISH_RADIUS - 10;
+
+                if (distFromCenter > maxDist) {
+                    // Push back inside
+                    const angle = Math.atan2(this.y, this.x);
+                    this.x = Math.cos(angle) * maxDist;
+                    this.y = Math.sin(angle) * maxDist;
+
+                    // Reflect velocity
+                    const nx = Math.cos(angle);
+                    const ny = Math.sin(angle);
+                    const dot = this.vx * nx + this.vy * ny;
+                    this.vx -= 2 * dot * nx;
+                    this.vy -= 2 * dot * ny;
+                }
+
+                // Lose energy
+                this.energy -= 0.1 * deltaTime * 60;
+                this.age += deltaTime;
+            }
+
+            isAlive() {
+                return this.energy > 0;
+            }
+        }
+
+        class Prey extends Agent {
+            constructor(x, y) {
+                super(x, y);
+                this.energy = CONFIG.preyEnergy;
+            }
+
+            draw(ctx) {
+                // Draw trail
+                if (!reducedMotion) {
+                    this.trail.forEach((pos, i) => {
+                        const alpha = (i / this.trail.length) * 0.3;
+                        ctx.fillStyle = `rgba(46, 204, 113, ${alpha})`;
+                        ctx.beginPath();
+                        ctx.arc(pos.x, pos.y, CONFIG.preyRadius * 0.6, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                }
+
+                // Draw body
+                ctx.fillStyle = '#2ecc71';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, CONFIG.preyRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Glow
+                ctx.shadowColor = '#2ecc71';
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            seekFood() {
+                let nearestFood = null;
+                let nearestDist = 100;
+
+                food.forEach(f => {
+                    const dist = Math.sqrt((f.x - this.x) ** 2 + (f.y - this.y) ** 2);
+                    if (dist < nearestDist) {
+                        nearestDist = dist;
+                        nearestFood = f;
+                    }
+                });
+
+                if (nearestFood) {
+                    const dx = nearestFood.x - this.x;
+                    const dy = nearestFood.y - this.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    this.vx += (dx / dist) * 0.3;
+                    this.vy += (dy / dist) * 0.3;
+                }
+            }
+        }
+
+        class Predator extends Agent {
+            constructor(x, y) {
+                super(x, y);
+                this.energy = CONFIG.predatorEnergy;
+            }
+
+            draw(ctx) {
+                // Draw trail
+                if (!reducedMotion) {
+                    this.trail.forEach((pos, i) => {
+                        const alpha = (i / this.trail.length) * 0.3;
+                        ctx.fillStyle = `rgba(231, 76, 60, ${alpha})`;
+                        ctx.beginPath();
+                        ctx.arc(pos.x, pos.y, CONFIG.predatorRadius * 0.6, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                }
+
+                // Draw body (larger, red/amber)
+                ctx.fillStyle = '#e74c3c';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, CONFIG.predatorRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Glow
+                ctx.shadowColor = '#e74c3c';
+                ctx.shadowBlur = 15;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            seekPrey() {
+                let nearestPrey = null;
+                let nearestDist = 150;
+
+                prey.forEach(p => {
+                    const dist = Math.sqrt((p.x - this.x) ** 2 + (p.y - this.y) ** 2);
+                    if (dist < nearestDist) {
+                        nearestDist = dist;
+                        nearestPrey = p;
+                    }
+                });
+
+                if (nearestPrey) {
+                    const dx = nearestPrey.x - this.x;
+                    const dy = nearestPrey.y - this.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    // Hunt more aggressively
+                    this.vx += (dx / dist) * 0.5;
+                    this.vy += (dy / dist) * 0.5;
+
+                    // Eat prey if close enough
+                    if (dist < CONFIG.predatorRadius + CONFIG.preyRadius) {
+                        this.energy += CONFIG.energyFromFood;
+                        nearestPrey.energy = 0; // Kill prey
+                    }
+                }
+            }
+        }
+
+        // ============================================
+        // FOOD
+        // ============================================
+
+        function spawnFood() {
+            if (food.length >= CONFIG.maxFood) return;
+            if (Math.random() > CONFIG.foodSpawnRate) return;
+
+            // Spawn at edges
+            const angle = Math.random() * Math.PI * 2;
+            const dist = DISH_RADIUS - 20;
+            const x = Math.cos(angle) * dist;
+            const y = Math.sin(angle) * dist;
+
+            food.push({ x, y, energy: 20 });
+        }
+
+        function updateFood(deltaTime) {
+            // Prey eat food
+            prey.forEach(p => {
+                food.forEach((f, i) => {
+                    const dist = Math.sqrt((f.x - p.x) ** 2 + (f.y - p.y) ** 2);
+                    if (dist < CONFIG.preyRadius + 5) {
+                        p.energy += f.energy;
+                        food.splice(i, 1);
+                    }
+                });
+            });
+        }
+
+        function drawFood(ctx) {
+            food.forEach(f => {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        // ============================================
+        // REPRODUCTION
+        // ============================================
+
+        function checkReproduction() {
+            // Prey reproduction
+            const newPrey = [];
+            prey.forEach(p => {
+                if (p.energy > CONFIG.reproductionThreshold && Math.random() < CONFIG.reproductionChance) {
+                    p.energy *= 0.5;
+                    const baby = new Prey(p.x + (Math.random() - 0.5) * 10, p.y + (Math.random() - 0.5) * 10);
+                    newPrey.push(baby);
+                }
+            });
+            prey.push(...newPrey);
+
+            // Predator reproduction
+            const newPredators = [];
+            predators.forEach(p => {
+                if (p.energy > CONFIG.reproductionThreshold && Math.random() < CONFIG.reproductionChance * 0.5) {
+                    p.energy *= 0.5;
+                    const baby = new Predator(p.x + (Math.random() - 0.5) * 15, p.y + (Math.random() - 0.5) * 15);
+                    newPredators.push(baby);
+                }
+            });
+            predators.push(...newPredators);
+        }
+
+        // ============================================
+        // DRAWING
+        // ============================================
+
+        function drawDish() {
+            // Background
+            ctx.fillStyle = '#0a0a15';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Dish border
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+
+            // Outer glow
+            const gradient = ctx.createRadialGradient(centerX, centerY, DISH_RADIUS - 20, centerX, centerY, DISH_RADIUS + 10);
+            gradient.addColorStop(0, 'rgba(78, 205, 196, 0)');
+            gradient.addColorStop(0.5, 'rgba(78, 205, 196, 0.1)');
+            gradient.addColorStop(1, 'rgba(78, 205, 196, 0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Dish circle
+            ctx.fillStyle = '#12121f';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, DISH_RADIUS, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Dish border
+            ctx.strokeStyle = '#4ecdc4';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Inner texture (subtle grid)
+            ctx.strokeStyle = 'rgba(78, 205, 196, 0.05)';
+            ctx.lineWidth = 1;
+            for (let i = -DISH_RADIUS; i <= DISH_RADIUS; i += 20) {
+                ctx.beginPath();
+                ctx.moveTo(centerX + i, centerY - DISH_RADIUS);
+                ctx.lineTo(centerX + i, centerY + DISH_RADIUS);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(centerX - DISH_RADIUS, centerY + i);
+                ctx.lineTo(centerX + DISH_RADIUS, centerY + i);
+                ctx.stroke();
+            }
+        }
+
+        function drawChart() {
+            const width = chartCanvas.width;
+            const height = chartCanvas.height;
+
+            // Clear
+            chartCtx.fillStyle = '#0a0a15';
+            chartCtx.fillRect(0, 0, width, height);
+
+            if (populationHistory.length < 2) return;
+
+            // Find max for scaling
+            let maxPop = 0;
+            populationHistory.forEach(frame => {
+                maxPop = Math.max(maxPop, frame.prey, frame.predators);
+            });
+            maxPop = Math.max(maxPop, 50);
+
+            // Draw grid
+            chartCtx.strokeStyle = 'rgba(255,255,255,0.1)';
+            chartCtx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = (height / 4) * i;
+                chartCtx.beginPath();
+                chartCtx.moveTo(0, y);
+                chartCtx.lineTo(width, y);
+                chartCtx.stroke();
+            }
+
+            // Draw prey line
+            chartCtx.strokeStyle = '#2ecc71';
+            chartCtx.lineWidth = 2;
+            chartCtx.beginPath();
+            populationHistory.forEach((frame, i) => {
+                const x = (i / (populationHistory.length - 1)) * width;
+                const y = height - (frame.prey / maxPop) * (height - 10) - 5;
+                if (i === 0) chartCtx.moveTo(x, y);
+                else chartCtx.lineTo(x, y);
+            });
+            chartCtx.stroke();
+
+            // Draw predator line
+            chartCtx.strokeStyle = '#e74c3c';
+            chartCtx.beginPath();
+            populationHistory.forEach((frame, i) => {
+                const x = (i / (populationHistory.length - 1)) * width;
+                const y = height - (frame.predators / maxPop) * (height - 10) - 5;
+                if (i === 0) chartCtx.moveTo(x, y);
+                else chartCtx.lineTo(x, y);
+            });
+            chartCtx.stroke();
+        }
+
+        // ============================================
+        // GAME LOOP
+        // ============================================
+
+        let lastTime = performance.now();
+        let frameCount = 0;
+        let chartUpdateTime = 0;
+
+        function gameLoop(currentTime) {
+            requestAnimationFrame(gameLoop);
+
+            let deltaTime = (currentTime - lastTime) / 1000;
+            lastTime = currentTime;
+
+            // FPS
+            frameCount++;
+            if (frameCount >= 30) {
+                document.getElementById('fps').textContent = Math.round(frameCount / deltaTime / 30);
+                frameCount = 0;
+            }
+
+            // Apply speed
+            deltaTime *= speed;
+
+            // Reduced motion: slower simulation
+            if (reducedMotion) {
+                deltaTime *= 0.5;
+            }
+
+            // Clear and draw dish
+            drawDish();
+
+            // Translate to dish center
+            ctx.save();
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+
+            if (!paused) {
+                // Spawn food
+                spawnFood();
+
+                // Update food
+                updateFood(deltaTime);
+
+                // Update prey
+                prey.forEach(p => {
+                    p.seekFood();
+                    p.update(deltaTime);
+                });
+                prey = prey.filter(p => p.isAlive());
+
+                // Update predators
+                predators.forEach(p => {
+                    p.seekPrey();
+                    p.update(deltaTime);
+                });
+                predators = predators.filter(p => p.isAlive());
+
+                // Check reproduction
+                checkReproduction();
+            }
+
+            // Draw food
+            drawFood(ctx);
+
+            // Draw prey
+            prey.forEach(p => p.draw(ctx));
+
+            // Draw predators
+            predators.forEach(p => p.draw(ctx));
+
+            ctx.restore();
+
+            // Update chart
+            chartUpdateTime += deltaTime;
+            if (chartUpdateTime > (reducedMotion ? 0.5 : 0.1)) {
+                chartUpdateTime = 0;
+                populationHistory.push({ prey: prey.length, predators: predators.length });
+                if (populationHistory.length > 600) { // 60 seconds at normal speed
+                    populationHistory.shift();
+                }
+                drawChart();
+            }
+
+            // Update HUD
+            document.getElementById('prey-count').textContent = prey.length;
+            document.getElementById('pred-count').textContent = predators.length;
+            document.getElementById('prey-btn-count').textContent = prey.length;
+            document.getElementById('pred-btn-count').textContent = predators.length;
+        }
+
+        // ============================================
+        // CONTROLS
+        // ============================================
+
+        document.getElementById('btn-add-prey').addEventListener('click', () => {
+            for (let i = 0; i < 10; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * (DISH_RADIUS - 20);
+                prey.push(new Prey(Math.cos(angle) * dist, Math.sin(angle) * dist));
+            }
+        });
+
+        document.getElementById('btn-add-predator').addEventListener('click', () => {
+            for (let i = 0; i < 3; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * (DISH_RADIUS - 20);
+                predators.push(new Predator(Math.cos(angle) * dist, Math.sin(angle) * dist));
+            }
+        });
+
+        document.getElementById('btn-pause').addEventListener('click', function() {
+            paused = !paused;
+            this.textContent = paused ? 'Resume' : 'Pause';
+            this.classList.toggle('paused', paused);
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            prey = [];
+            predators = [];
+            food = [];
+            populationHistory = [];
+
+            for (let i = 0; i < CONFIG.initialPrey; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * (DISH_RADIUS - 20);
+                prey.push(new Prey(Math.cos(angle) * dist, Math.sin(angle) * dist));
+            }
+
+            for (let i = 0; i < CONFIG.initialPredators; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * (DISH_RADIUS - 20);
+                predators.push(new Predator(Math.cos(angle) * dist, Math.sin(angle) * dist));
+            }
+        });
+
+        document.getElementById('speed-slider').addEventListener('input', function() {
+            speed = parseFloat(this.value);
+            document.getElementById('speed-value').textContent = speed.toFixed(2) + 'x';
+        });
+
+        // ============================================
+        // INIT
+        // ============================================
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Initial population
+        for (let i = 0; i < CONFIG.initialPrey; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * (DISH_RADIUS - 20);
+            prey.push(new Prey(Math.cos(angle) * dist, Math.sin(angle) * dist));
+        }
+
+        for (let i = 0; i < CONFIG.initialPredators; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * (DISH_RADIUS - 20);
+            predators.push(new Predator(Math.cos(angle) * dist, Math.sin(angle) * dist));
+        }
+
+        gameLoop(performance.now());
+    </script>
+</body>
+</html>

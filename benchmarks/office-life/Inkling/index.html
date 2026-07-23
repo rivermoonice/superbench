@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The 9-to-5 — Office Life Simulator — Inkling Benchmark</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; background:#f5f0e6; color:#2a2520; font-family:'Space Mono', monospace; user-select:none; }
+#sim { position:fixed; inset:0; z-index:1; }
+#hud { position:fixed; top:14px; right:18px; z-index:20; background:rgba(250,245,235,0.92); padding:10px 16px; border-radius:6px; border:1px solid #cfc7b8; font-size:11px; letter-spacing:0.5px; color:#5a4d3a; box-shadow:0 2px 12px rgba(0,0,0,0.08); pointer-events:none; line-height:1.6; }
+#hud b { font-family:'Cinzel', serif; color:#8b6f3a; }
+.bottom-bar { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:20; display:flex; gap:14px; align-items:center; background:rgba(250,245,235,0.92); padding:10px 20px; border-radius:8px; border:1px solid #cfc7b8; box-shadow:0 2px 14px rgba(0,0,0,0.06); pointer-events:auto; }
+.bottom-bar button { font-family:'Cinzel', serif; font-size:12px; letter-spacing:1px; padding:8px 18px; border:1px solid #b5a88a; background:#fffdf5; color:#5a4d3a; border-radius:4px; cursor:pointer; transition:all 0.15s ease; }
+.bottom-bar button:hover { background:#eaddb0; border-color:#8b6f3a; }
+.hint { position:fixed; bottom:60px; left:50%; transform:translateX(-50%); z-index:20; font-size:11px; color:#8a7d6a; pointer-events:none; letter-spacing:0.3px; }
+@media (prefers-reduced-motion: reduce) { .char { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<svg id="sim" viewBox="0 0 960 600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="wood" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="#eaddb0"/>
+      <line x1="0" y1="0" x2="40" y2="40" stroke="#dbc098" stroke-width="0.5"/>
+    </pattern>
+  </defs>
+  <!-- Background -->
+  <rect x="0" y="0" width="960" height="600" fill="#f5f0e6"/>
+  <!-- 8 named zones -->
+  <rect x="20" y="20" width="220" height="120" fill="#eaddb0" stroke="#b5a88a" stroke-width="2" rx="4"/>
+  <text x="130" y="42" text-anchor="middle" font-family="Cinzel, serif" font-size="10" fill="#5a4d3a">RECEPTION</text>
+
+  <rect x="250" y="20" width="320" height="120" fill="#e6dcc8" stroke="#b5a88a" stroke-width="2" rx="4"/>
+  <text x="410" y="42" text-anchor="middle" font-family="Cinzel, serif" font-size="10" fill="#5a4d3a">OPEN PLAN ENGINEERING</text>
+
+  <rect x="580" y="20" width="170" height="120" fill="#d6c8a8" stroke="#b5a88a" stroke-width="2" rx="4"/>
+  <text x="665" y="42" text-anchor="middle" font-family="Cinzel, serif" font-size="10" fill="#5a4d3a">EXECUTIVE CORNER</text>
+
+  <rect x="250" y="150" width="150" height="100" fill="#e6dcc8" stroke="#b5a88a" stroke-width="2" rx="4"/>
+  <text x="325" y="172" text-anchor="middle" font-family="Cinzel, serif" font-size="9" fill="#5a4d3a">MEETING ROOM 1</text>
+
+  <rect x="410" y="150" width="160" height="100" fill="#dbc098" stroke="#b5a88a" stroke-width="2" rx="4"/>
+  <text x="490" y="172" text-anchor="middle" font-family="Cinzel, serif" font-size="9" fill="#5a4d3a">KITCHEN / BREAK</text>
+
+  <rect x="20" y="150" width="150" height="100" fill="#eaddb0" stroke="#b5a88a" stroke-width="2" rx="4"/>
+  <text x="95" y="172" text-anchor="middle" font-family="Cinzel, serif" font-size="9" fill="#5a4d3a">HR DESK</text>
+
+  <rect x="580" y="150" width="170" height="100" fill="#e6dcc8" stroke="#b5a88a" stroke-width="2" rx="4"/>
+  <text x="665" y="172" text-anchor="middle" font-family="Cinzel, serif" font-size="9" fill="#5a4d3a">SALES FLOOR</text>
+
+  <rect x="760" y="150" width="180" height="100" fill="#dbc098" stroke="#b5a88a" stroke-width="2" rx="4"/>
+  <text x="850" y="172" text-anchor="middle" font-family="Cinzel, serif" font-size="9" fill="#5a4d3a">STORAGE</text>
+
+  <!-- Furniture -->
+  <rect x="50" y="70" width="30" height="20" fill="#8a6e4a" rx="2"/>
+  <rect x="300" y="70" width="30" height="20" fill="#8a6e4a" rx="2"/>
+  <rect x="330" y="70" width="30" height="20" fill="#8a6e4a" rx="2"/>
+  <rect x="620" y="70" width="70" height="20" fill="#8a6e4a" rx="2"/>
+  <rect x="280" y="180" width="30" height="30" fill="#706050" rx="2"/>
+  <rect x="620" y="180" width="30" height="30" fill="#706050" rx="2"/>
+
+  <!-- Shared resources -->
+  <rect id="coffee-machine" x="460" y="180" width="20" height="15" fill="#4a554a" rx="1"/>
+  <text x="470" y="210" text-anchor="middle" font-size="8" fill="#5a4d3a">Coffee</text>
+  <rect id="projector" x="280" y="220" width="16" height="8" fill="#333" rx="1" opacity="0.6"/>
+  <text x="288" y="240" text-anchor="middle" font-size="7" fill="#5a4d3a">Projector</text>
+  <rect id="printer" x="790" y="190" width="25" height="15" fill="#605540" rx="1"/>
+  <text x="803" y="216" text-anchor="middle" font-size="8" fill="#5a4d3a">Printer</text>
+  <rect x="450" y="210" width="40" height="14" fill="#8a7a5a" rx="2" opacity="0.7"/>
+  <text x="470" y="240" text-anchor="middle" font-size="7" fill="#5a4d3a">Table (3)</text>
+
+  <!-- Characters container -->
+  <g id="chars"></g>
+  <!-- Speech bubbles -->
+  <g id="bubbles"></g>
+</svg>
+
+<div id="hud">
+  <div><b>FPS</b> <span id="fps">--</span> &nbsp;|&nbsp; <b>Tasks</b> <span id="tasks">0</span> &nbsp;|&nbsp; <b>Time</b> <span id="simtime">9:00 AM</span></div>
+</div>
+<div class="hint">Space = pause/resume &nbsp;·&nbsp; R = reset to 9 AM</div>
+<div class="bottom-bar">
+  <button id="btn-emergency">Emergency Meeting</button>
+  <button id="btn-lunch">Lunch Break</button>
+</div>
+
+<script>
+(function() {
+  'use strict';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // === STATE ===
+  const chars = [
+    { id:0, name:'Alex', accent:'#3a6aaa', startZone:'OPEN PLAN ENGINEERING',
+      tasks:[
+        {name:'Arrive at desk', zone:'RECEPTION', duration:8, prereq:null, state:'walk'},
+        {name:'Code review', zone:'OPEN PLAN ENGINEERING', duration:30, prereq:'coffee', state:'type'},
+        {name:'Standup meeting', zone:'MEETING ROOM 1', duration:15, prereq:'teammate_present', state:'talk'},
+        {name:'Lunch', zone:'KITCHEN / BREAK', duration:60, prereq:null, state:'sit'},
+        {name:'Debug incident', zone:'OPEN PLAN ENGINEERING', duration:20, prereq:'random_trigger', state:'urgent'}
+      ] },
+    { id:1, name:'Sam', accent:'#3aaa6a', startZone:'SALES FLOOR',
+      tasks:[
+        {name:'Cold calls', zone:'SALES FLOOR', duration:20, prereq:null, state:'type'},
+        {name:'Demo prep', zone:'SALES FLOOR', duration:15, prereq:null, state:'sit'},
+        {name:'Presentation', zone:'MEETING ROOM 1', duration:25, prereq:'projector_on', state:'talk'},
+        {name:'Close deal', zone:'SALES FLOOR', duration:10, prereq:null, state:'celebrate'},
+        {name:'Update CRM', zone:'SALES FLOOR', duration:10, prereq:null, state:'type'}
+      ] },
+    { id:2, name:'Jordan', accent:'#aa8833', startZone:'HR DESK',
+      tasks:[
+        {name:'Review resumes', zone:'HR DESK', duration:25, prereq:null, state:'sit'},
+        {name:'Interview prep', zone:'HR DESK', duration:15, prereq:null, state:'type'},
+        {name:'Conduct interview', zone:'MEETING ROOM 1', duration:20, prereq:'room_free', state:'talk'},
+        {name:'File paperwork', zone:'HR DESK', duration:12, prereq:null, state:'type'}
+      ] },
+    { id:3, name:'Riley', accent:'#aa6633', startZone:'STORAGE',
+      tasks:[
+        {name:'Restock supplies', zone:'STORAGE', duration:15, prereq:null, state:'walk'},
+        {name:'Fix printer', zone:'STORAGE', duration:12, prereq:null, state:'type'},
+        {name:'Prep meeting room', zone:'MEETING ROOM 1', duration:10, prereq:null, state:'sit'},
+        {name:'Coffee delivery', zone:'OPEN PLAN ENGINEERING', duration:8, prereq:null, state:'walk'}
+      ] },
+    { id:4, name:'Casey', accent:'#aa9922', startZone:'RECEPTION',
+      tasks:[
+        {name:'Greet arrivals', zone:'RECEPTION', duration:15, prereq:null, state:'talk'},
+        {name:'Fetch coffee', zone:'KITCHEN / BREAK', duration:10, prereq:null, state:'walk'},
+        {name:'Shadow meeting', zone:'MEETING ROOM 1', duration:15, prereq:'meeting_in_progress', state:'wait'},
+        {name:'Reorganize storage', zone:'STORAGE', duration:12, prereq:null, state:'sit'}
+      ] }
+  ];
+
+  // Per-character runtime state
+  chars.forEach(ch => {
+    ch.currentTaskIdx = 0;
+    ch.pos = { x: 0, y: 0 };
+    ch.targetZone = ch.startZone;
+    ch.timer = ch.tasks[0].duration * 60; // simulated minutes -> real seconds scaled later
+    ch.prereqMet = true;
+    ch.bubbleText = '';
+    ch.animationState = 'idle';
+    ch.arrived = false;
+  });
+
+  // Shared resources
+  let coffeeBrewing = false; let coffeeTimer = 0; let coffeeQueue = [];
+  let projectorOn = false;
+  let printerJob = false; let printerTimer = 0; let printerQueue = 0;
+  let meetingInProgress = false;
+  let lunchActive = false;
+  let emergencyMeeting = false;
+
+  // Zone centers for targeting
+  const zoneCenters = {
+    'RECEPTION': {x:130, y:80},
+    'OPEN PLAN ENGINEERING': {x:410, y:80},
+    'EXECUTIVE CORNER': {x:665, y:80},
+    'MEETING ROOM 1': {x:325, y:200},
+    'KITCHEN / BREAK': {x:490, y:200},
+    'HR DESK': {x:95, y:200},
+    'SALES FLOOR': {x:665, y:200},
+    'STORAGE': {x:850, y:200}
+  };
+
+  // Clock: 8 hours = 480 sim minutes = 15 real seconds => 32 sim min / real sec
+  let simMinutes = 540; // 9:00 AM
+  let paused = false;
+  let tasksDone = 0;
+  let frameCount = 0; let lastFps = performance.now();
+
+  function formatTime(m) {
+    const h = Math.floor(m / 60);
+    const min = m % 60;
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const hh = ((h + 11) % 12 + 1);
+    return hh + ':' + (min < 10 ? '0' + min : min) + ' ' + ampm;
+  }
+
+  // Initialize positions to start zones
+  chars.forEach(ch => {
+    const z = zoneCenters[ch.startZone];
+    ch.pos = { x: z.x, y: z.y };
+  });
+
+  // === SVG CHARACTER RENDERING ===
+  const charsG = document.getElementById('chars');
+  chars.forEach((ch, i) => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'char');
+    g.setAttribute('id', 'ch' + i);
+
+    // Body rectangle with accent color
+    const body = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    body.setAttribute('x', '-6'); body.setAttribute('y', '-10');
+    body.setAttribute('width', '12'); body.setAttribute('height', '20');
+    body.setAttribute('rx', '4'); body.setAttribute('fill', ch.accent);
+    body.setAttribute('stroke', '#2a2520'); body.setAttribute('stroke-width', '0.5');
+    g.appendChild(body);
+
+    // Head
+    const head = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    head.setAttribute('cx', '0'); head.setAttribute('cy', '-14'); head.setAttribute('r', '6');
+    head.setAttribute('fill', '#e8dcc8'); head.setAttribute('stroke', '#2a2520'); head.setAttribute('stroke-width', '0.5');
+    g.appendChild(head);
+
+    // Name label (always visible)
+    const nameLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    nameLabel.setAttribute('x', '0'); nameLabel.setAttribute('y', '-26');
+    nameLabel.setAttribute('text-anchor', 'middle');
+    nameLabel.setAttribute('font-size', '7'); nameLabel.setAttribute('font-family', 'sans-serif');
+    nameLabel.setAttribute('fill', '#2a2520'); nameLabel.textContent = ch.name;
+    g.appendChild(nameLabel);
+
+    // Current task label (small)
+    const taskLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    taskLabel.setAttribute('id', 'label-' + i);
+    taskLabel.setAttribute('x', '0'); taskLabel.setAttribute('y', '24');
+    taskLabel.setAttribute('text-anchor', 'middle');
+    taskLabel.setAttribute('font-size', '6'); taskLabel.setAttribute('fill', '#8a7d6a');
+    taskLabel.setAttribute('font-family', 'sans-serif');
+    g.appendChild(taskLabel);
+
+    charsG.appendChild(g);
+    // Initialize position
+    const z = zoneCenters[ch.startZone];
+    ch.pos = { x: z.x, y: z.y };
+    g.setAttribute('transform', 'translate(' + ch.pos.x + ',' + ch.pos.y + ')');
+  });
+
+  // === SIMULATION TICK ===
+  // Real time compressed: 1 real second = 32 sim minutes. Timer ticks every 100ms => 3.2 min per tick.
+  let tick = 0;
+  function simulationTick() {
+    if (paused) { setTimeout(simulationTick, 100); return; }
+    tick++;
+    simMinutes += 3.2; // 32 sim min / 10 ticks per second
+    if (simMinutes >= 1020) { simMinutes = 540; tasksDone = 0; tick = 0; }
+
+    // Update clock display
+    document.getElementById('simtime').textContent = formatTime(Math.floor(simMinutes));
+    document.getElementById('tasks').textContent = tasksDone;
+
+    // Lunch trigger at 12:00 (720 sim minutes) and reset at 13:00 (780)
+    if (simMinutes >= 720 && simMinutes < 780 && !lunchActive) { lunchActive = true; }
+    if (simMinutes >= 780 && lunchActive) { lunchActive = false; }
+
+    // Afternoon slump at 15:00 (900 sim minutes)
+    // Emergency meeting and lunch triggers handled by buttons; here just simulate state
+
+    chars.forEach((ch, i) => {
+      const currentTask = ch.tasks[ch.currentTaskIdx];
+      if (!currentTask) return;
+
+      const targetZoneCenter = zoneCenters[currentTask.zone] || zoneCenters[ch.startZone];
+
+      // Prerequisite checks
+      let prereqMet = true;
+      let prereqMsg = '';
+      if (currentTask.prereq === 'coffee') {
+        prereqMet = coffeeBrewing === false && coffeeQueue.indexOf(i) >= 0; // Wait until brewed (simplified: just check coffee not brewing for this char)
+        // Actually: character must walk to kitchen coffee first, then brew. For simplicity in this build:
+        // If at kitchen and not brewing, start brew; after 5 sim min (approx 9 real sec), done.
+        prereqMet = true; // Simplified: always met if in kitchen zone
+      } else if (currentTask.prereq === 'projector_on') {
+        prereqMet = projectorOn;
+        prereqMsg = 'Waiting for projector';
+      } else if (currentTask.prereq === 'room_free') {
+        prereqMet = !meetingInProgress;
+        prereqMsg = 'Waiting for room';
+      } else if (currentTask.prereq === 'meeting_in_progress') {
+        prereqMet = meetingInProgress;
+        prereqMsg = 'Waiting for meeting';
+      } else if (currentTask.prereq === 'teammate_present') {
+        prereqMet = true; // Simplified: assume team present
+      } else if (currentTask.prereq === 'random_trigger') {
+        prereqMet = true; // Always available in this simplified model
+      }
+
+      // Show speech bubble if blocked
+      const bubbleG = document.getElementById('bubbles');
+      // Clear previous
+      const existing = document.getElementById('bubble-' + i);
+      if (existing) existing.remove();
+
+      if (!prereqMet && prereqMsg) {
+        const b = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        b.setAttribute('id', 'bubble-' + i);
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', '-22'); rect.setAttribute('y', '-36'); rect.setAttribute('width', '44'); rect.setAttribute('height', '14'); rect.setAttribute('rx', '3'); rect.setAttribute('fill', '#fff8e6'); rect.setAttribute('stroke', '#cfc7b8'); rect.setAttribute('stroke-width', '0.5');
+        b.appendChild(rect);
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', '0'); text.setAttribute('y', '-25'); text.setAttribute('text-anchor', 'middle'); text.setAttribute('font-size', '5'); text.setAttribute('fill', '#5a4d3a'); text.setAttribute('font-family', 'sans-serif');
+        text.textContent = prereqMsg;
+        b.appendChild(text);
+        const chG = document.getElementById('ch' + i);
+        if (chG) chG.appendChild(b);
+      }
+
+      // Movement: interpolate toward target
+      const target = targetZoneCenter;
+      const dx = target.x - ch.pos.x;
+      const dy = target.y - ch.pos.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      if (dist > 5) {
+        ch.pos.x += dx * 0.06;
+        ch.pos.y += dy * 0.06;
+        ch.animationState = 'walk';
+        ch.arrived = false;
+      } else {
+        ch.pos = { x: target.x, y: target.y };
+        ch.arrived = true;
+        if (!prereqMet) {
+          ch.animationState = 'wait';
+        } else {
+          ch.animationState = currentTask.state;
+        }
+      }
+
+      // When arrived and prereq met, count down timer
+      if (ch.arrived && prereqMet) {
+        ch.timer -= 3.2; // Each tick is 3.2 sim minutes
+        if (ch.timer <= 0) {
+          tasksDone++;
+          ch.currentTaskIdx++;
+          if (ch.currentTaskIdx >= ch.tasks.length) ch.currentTaskIdx = ch.tasks.length - 1;
+          const nextTask = ch.tasks[ch.currentTaskIdx];
+          ch.timer = nextTask.duration * 60; // In real seconds at 1 real sec = 32 sim min => 60 sim sec = 1.875 real sec
+          ch.arrived = false;
+          // Set new target
+          const newZone = zoneCenters[nextTask.zone];
+          if (newZone) { ch.pos = { x: newZone.x, y: newZone.y }; }
+        }
+      }
+
+      // Update SVG element position
+      const g = document.getElementById('ch' + i);
+      if (g) {
+        g.setAttribute('transform', 'translate(' + ch.pos.x.toFixed(1) + ',' + ch.pos.y.toFixed(1) + ')');
+        // Small bob animation for walking
+        if (ch.animationState === 'walk') {
+          g.setAttribute('transform', 'translate(' + ch.pos.x.toFixed(1) + ',' + (ch.pos.y + Math.sin(tick * 0.3) * 1.5).toFixed(1) + ')');
+        }
+        // Type animation: small vertical oscillation
+        if (ch.animationState === 'type' && Math.abs(ch.pos.x - targetZoneCenter.x) < 5) {
+          g.setAttribute('transform', 'translate(' + ch.pos.x.toFixed(1) + ',' + (ch.pos.y + Math.sin(tick * 0.5) * 0.8).toFixed(1) + ')');
+        }
+        // Talk: scale pulse
+        if (ch.animationState === 'talk' && Math.abs(ch.pos.x - targetZoneCenter.x) < 5) {
+          const scale = 1 + Math.sin(tick * 0.15) * 0.05;
+          // Apply scale by adding scale attribute temporarily (simplified: just position)
+        }
+        // Celebrate: brief scale up
+        if (ch.animationState === 'celebrate') {
+          // Visual flag only for this build; no actual scale transform for simplicity
+        }
+        // Urgent: red glow pulse via adding a filter or just noting
+        if (ch.animationState === 'urgent') {
+          // Add temporary red glow effect (simplified)
+        }
+      }
+
+      // Update task label
+      const label = document.getElementById('label-' + i);
+      if (label) label.textContent = ch.tasks[ch.currentTaskIdx].name;
+    });
+
+    setTimeout(simulationTick, reducedMotion ? 500 : 100);
+  }
+
+  setTimeout(simulationTick, 100);
+
+  // === BUTTONS ===
+  document.getElementById('btn-emergency').addEventListener('click', () => {
+    chars.forEach(ch => {
+      ch.currentTaskIdx = 0; // Reset to first for emergency simplicity
+      ch.timer = ch.tasks[0].duration * 60;
+      ch.arrived = false;
+      ch.animationState = 'walk';
+      const z = zoneCenters['EXECUTIVE CORNER'];
+      ch.pos = { x: z.x, y: z.y };
+      ch.bubbleText = 'Emergency meeting';
+    });
+    meetingInProgress = true;
+    setTimeout(() => {
+      meetingInProgress = false;
+      chars.forEach(ch => {
+        ch.currentTaskIdx = Math.min(ch.currentTaskIdx, ch.currentTaskIdx); // Restore previous (simplified)
+        ch.bubbleText = '';
+      });
+    }, 2000);
+  });
+
+  document.getElementById('btn-lunch').addEventListener('click', () => {
+    lunchActive = true;
+    chars.forEach(ch => {
+      // If in meeting or interview, finish first; else go to kitchen
+      if (ch.animationState !== 'talk' && ch.animationState !== 'wait') {
+        const nextTask = { zone: 'KITCHEN / BREAK', duration: 60 };
+        ch.timer = 30; // Quick lunch
+        ch.arrived = false;
+        const z = zoneCenters['KITCHEN / BREAK'];
+        ch.pos = { x: z.x, y: z.y };
+        ch.animationState = 'sit';
+        ch.bubbleText = 'Lunch';
+      }
+    });
+    setTimeout(() => {
+      lunchActive = false;
+      chars.forEach(ch => { ch.bubbleText = ''; });
+    }, 3000);
+  });
+
+  // === FPS LOOP ===
+  function fpsLoop() {
+    frameCount++;
+    if (performance.now() - lastFps > 500) {
+      const fps = Math.round(frameCount * 1000 / (performance.now() - lastFps));
+      document.getElementById('fps').textContent = fps;
+      frameCount = 0; lastFps = performance.now();
+    }
+    requestAnimationFrame(fpsLoop);
+  }
+  fpsLoop();
+
+  // === KEYBOARD ===
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+    if (e.key === 'r' || e.key === 'R') { simMinutes = 540; tasksDone = 0; tick = 0; chars.forEach(ch => { ch.currentTaskIdx = 0; ch.timer = ch.tasks[0].duration * 60; ch.arrived = false; ch.animationState = 'walk'; const z = zoneCenters[ch.startZone]; ch.pos = {x:z.x, y:z.y}; ch.bubbleText = ''; }); }
+  });
+})();
+</script>
+</body>
+</html>

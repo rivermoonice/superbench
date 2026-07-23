@@ -1,0 +1,22 @@
+{
+  "benchmark": "vice-city",
+  "model": {
+    "name": "Composer 2.5",
+    "provider": "Anthropic",
+    "version": "2.5"
+  },
+  "run": {
+    "id": "2026-07-09-0003",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://unpkg.com/three@0.160.0/build/three.min.js"
+  ],
+  "size": { "files": 4, "bytes": 12510 },
+  "warnings": [
+    "Building generation simplified to boxes with window planes.",
+    "Traffic AI simplified to straight-line movement with edge bounce.",
+    "Earthquake effect simplified to camera shake and rotation jitter."
+  ]
+}

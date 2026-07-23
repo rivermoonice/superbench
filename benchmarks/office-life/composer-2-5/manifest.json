@@ -1,0 +1,19 @@
+{
+  "benchmark": "office-life",
+  "model": {
+    "name": "Composer 2.5",
+    "provider": "Anthropic",
+    "version": "2.5"
+  },
+  "run": {
+    "id": "2026-07-09-0002",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 4, "bytes": 18367 },
+  "warnings": [
+    "Shared resources are simplified counters rather than full queued resource managers.",
+    "Animation state is represented as state strings instead of full motion timelines."
+  ]
+}

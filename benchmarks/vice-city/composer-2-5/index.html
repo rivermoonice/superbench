@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vice City — Open World City Generator</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="city-container">
+    <canvas id="city"></canvas>
+    <div id="stats" class="stats">
+      <div class="stat"><span class="stat-label">Buildings</span><span id="stat-buildings" class="stat-value">0</span></div>
+      <div class="stat"><span class="stat-label">Population</span><span id="stat-population" class="stat-value">0</span></div>
+      <div class="stat"><span class="stat-label">Render time</span><span id="stat-render" class="stat-value">0ms</span></div>
+    </div>
+    <div id="fps" class="hud-fps">FPS --</div>
+    <div id="legend" class="legend">REGENERATE · DAY/NIGHT · EARTHQUAKE · TRAFFIC · scroll to zoom · drag to pan</div>
+    <div id="quake-badge" class="quake-badge hidden">EARTHQUAKE</div>
+  </div>
+  <div class="sidebar">
+    <button id="btn-regen" class="sidebar-btn">Regenerate City</button>
+    <button id="btn-daynight" class="sidebar-btn">Toggle Day/Night</button>
+    <button id="btn-quake" class="sidebar-btn">Earthquake Mode</button>
+    <button id="btn-traffic" class="sidebar-btn">Toggle Traffic</button>
+  </div>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

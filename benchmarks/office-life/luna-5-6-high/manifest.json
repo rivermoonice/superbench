@@ -1,0 +1,21 @@
+{
+  "benchmark": "office-life",
+  "model": {
+    "name": "GPT Luna 5.6 High",
+    "provider": "OpenAI",
+    "version": "5.6-high"
+  },
+  "run": {
+    "id": "2026-07-10-local",
+    "date": "2026-07-10"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 2,
+    "bytes": 34446
+  },
+  "warnings": [
+    "The explicit 15-second 9 AM–5 PM compression is used; the brief's later 8-second loop note conflicts with that timing."
+  ]
+}

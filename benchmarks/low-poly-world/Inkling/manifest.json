@@ -1,0 +1,21 @@
+{
+  "benchmark": "low-poly-world",
+  "model": {
+    "name": "Inkling",
+    "provider": "Thinking Machines Lab",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-16-inkling-01",
+    "date": "2026-07-16"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+  ],
+  "size": {
+    "files": 2,
+    "bytes": 4632
+  },
+  "warnings": []
+}

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yingzao Fashi Assembly — Inkling Benchmark</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+body{margin:0;overflow:hidden;background:#0a0806;color:#ddd;font-family:system-ui,sans-serif;}
+.hud{position:fixed;top:1rem;left:50%;transform:translateX(-50%);background:rgba(10,8,6,0.8);padding:1rem 1.5rem;border-radius:14px;font-size:0.85rem;border:1px solid rgba(255,255,255,0.1);text-align:center;}
+.hud h2{margin:0 0 0.3rem;color:#ccbbaa;font-size:1.2rem;letter-spacing:-0.01em;}
+.slider-box{position:fixed;bottom:1rem;left:1rem;background:rgba(10,8,6,0.85);padding:0.8rem 1rem;border-radius:10px;font-size:0.8rem;border:1px solid rgba(255,255,255,0.08);}
+.slider-box input{width:180px;margin-top:0.3rem;}
+</style>
+</head>
+<body>
+<div class="hud"><h2>Yingzao Fashi Assembly</h2>Traditional timber construction sequence: columns → beams → dougong brackets → rafters → roof.</div>
+<div class="slider-box">
+Age Erosion: <input type="range" min="0" max="100" value="0" id="age" oninput="this.parentElement.querySelector('span').textContent = this.value"><br><span>0</span> / 100
+</div>
+<div id="canvas"></div>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f0c08);
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 120);
+camera.position.set(12, 10, 14);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.getElementById('canvas').appendChild(renderer.domElement);
+
+const sun = new THREE.DirectionalLight(0xffddaa, 1); sun.position.set(10, 20, 5); scene.add(sun);
+scene.add(new THREE.AmbientLight(0x554433, 0.6));
+
+const wood = new THREE.MeshLambertMaterial({color:0x8a6e4a, flatShading:true});
+
+// Columns
+for(let i=-2;i<=2;i+=4){
+  const col = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5, 0.5), wood); col.position.set(i, 2.5, 0); scene.add(col);
+}
+// Beams (horizontal)
+const beam = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 0.5), wood); beam.position.set(0, 5.2, 0); scene.add(beam);
+// Bracket set (dougong - stacked blocks)
+for(let i=-1;i<=1;i++){ const b1 = new THREE.Mesh(new THREE.BoxGeometry(2, 0.4, 2), wood); b1.position.set(i*2, 5.8, 0); scene.add(b1); }
+// Rafters (sloped)
+const rafter = new THREE.Mesh(new THREE.BoxGeometry(6, 0.2, 0.2), wood); rafter.rotation.x = Math.PI/6; rafter.position.set(0, 6.5, 0); scene.add(rafter);
+// Roof plane
+const roof = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshLambertMaterial({color:0x442211, flatShading:true, side: THREE.DoubleSide}));
+roof.rotation.x = Math.PI/3; roof.position.set(0, 7.5, 0); scene.add(roof);
+
+// Ground
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshLambertMaterial({color:0x2a1f14, flatShading:true})));
+
+// Age slider effect
+const ageInput = document.getElementById('age');
+function animate(){
+  requestAnimationFrame(animate);
+  const age = parseInt(ageInput.value) / 100;
+  wood.color.setRGB(0.54 + age*0.2, 0.43 - age*0.1, 0.29 - age*0.15);
+  renderer.render(scene, camera);
+}
+animate();
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+</script>
+</body>
+</html>

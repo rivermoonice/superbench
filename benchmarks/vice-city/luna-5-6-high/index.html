@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151529">
+  <title>Vice City - Open World City Generator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f8efd8;
+      --muted: #b6adad;
+      --faint: #756f7f;
+      --accent: #f2ad69;
+      --accent-strong: #ffcb78;
+      --line: rgba(247, 194, 122, .24);
+      --panel: rgba(23, 22, 45, .84);
+      --panel-solid: #1d1b35;
+      --focus: #ffcb78;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: #17162d;
+      color: var(--ink);
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: .01em;
+    }
+    button { font: inherit; }
+    .scene {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      outline: none;
+    }
+    .scene:active { cursor: grabbing; }
+    .hud { position: fixed; inset: 0; pointer-events: none; }
+    .panel {
+      background: linear-gradient(145deg, rgba(35, 30, 57, .91), var(--panel));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 16px 42px rgba(5, 7, 19, .24), inset 0 1px 0 rgba(255, 224, 165, .08);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
+    .stats {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      width: 215px;
+      padding: 15px 16px 13px;
+    }
+    .kicker {
+      color: var(--accent);
+      font-size: 10px;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+    .stats-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 8px 0 11px;
+      color: #fff7e6;
+      font: 600 15px/1.1 ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: -.02em;
+    }
+    .live-mark {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ee7e68;
+      box-shadow: 0 0 0 4px rgba(238, 126, 104, .11);
+    }
+    .stat { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.07); color: var(--muted); }
+    .stat b { color: var(--ink); font-weight: 600; }
+    .stat b[data-warm="true"] { color: var(--accent-strong); }
+    .side {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      width: min(258px, calc(100vw - 36px));
+      padding: 17px;
+      pointer-events: auto;
+    }
+    .side h1 {
+      max-width: 190px;
+      margin: 7px 0 9px;
+      color: #fff7e6;
+      font: 650 25px/.98 ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: -.05em;
+    }
+    .side p { margin: 0 0 15px; color: var(--muted); line-height: 1.55; }
+    .controls { display: grid; gap: 7px; }
+    .control {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 39px;
+      width: 100%;
+      padding: 9px 10px 9px 12px;
+      border: 1px solid rgba(247, 194, 122, .19);
+      border-radius: 7px;
+      background: rgba(55, 44, 65, .64);
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      transition: background .18s ease, border-color .18s ease, transform .18s ease;
+    }
+    .control:hover { background: rgba(76, 55, 68, .84); border-color: rgba(247, 194, 122, .48); }
+    .control:active { transform: translateY(1px); }
+    .control:focus-visible, .scene:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    .control[aria-pressed="true"] { border-color: rgba(242, 173, 105, .76); background: rgba(104, 66, 69, .74); }
+    .control-label { display: flex; align-items: center; gap: 9px; }
+    .control-icon { width: 18px; color: var(--accent-strong); text-align: center; font-size: 16px; }
+    .key { color: var(--faint); font-size: 10px; }
+    .status {
+      min-height: 18px;
+      margin: 13px 2px 0;
+      color: var(--accent);
+      font-size: 10px;
+      letter-spacing: .02em;
+    }
+    .badge {
+      position: absolute;
+      top: 24px;
+      left: 50%;
+      padding: 9px 13px;
+      border: 1px solid rgba(255, 202, 134, .55);
+      border-radius: 999px;
+      background: rgba(150, 62, 70, .9);
+      color: #fff5df;
+      font-size: 10px;
+      letter-spacing: .18em;
+      opacity: 0;
+      transform: translate(-50%, -8px);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .badge.show { opacity: 1; transform: translate(-50%, 0); }
+    .legend {
+      position: absolute;
+      right: 18px;
+      bottom: 18px;
+      max-width: min(430px, calc(100vw - 36px));
+      padding: 9px 11px;
+      color: #bbb3b5;
+      font-size: 10px;
+      line-height: 1.55;
+      text-align: right;
+    }
+    .legend kbd { color: var(--accent); }
+    .crosshair {
+      position: absolute;
+      left: 50%;
+      bottom: 22px;
+      width: 48px;
+      height: 48px;
+      margin-left: -24px;
+      opacity: .2;
+    }
+    .crosshair::before, .crosshair::after { content: ""; position: absolute; background: rgba(255, 221, 157, .72); }
+    .crosshair::before { top: 23px; left: 0; right: 0; height: 1px; }
+    .crosshair::after { top: 0; bottom: 0; left: 23px; width: 1px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    @media (max-width: 700px) {
+      .stats { top: 12px; left: 12px; width: 168px; padding: 11px 12px; }
+      .stats-title { margin: 6px 0 7px; font-size: 13px; }
+      .stat { padding: 4px 0; font-size: 10px; }
+      .side { top: 12px; right: 12px; width: 184px; padding: 12px; }
+      .side h1 { margin: 5px 0 0; font-size: 19px; }
+      .side p { display: none; }
+      .control { min-height: 35px; padding: 7px 8px; font-size: 10px; }
+      .control-icon { font-size: 14px; }
+      .legend { right: 12px; bottom: 12px; font-size: 9px; }
+      .crosshair { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene" class="scene" tabindex="0" role="application" aria-label="Interactive isometric city. Drag to pan and use the mouse wheel to zoom."></canvas>
+  <div class="hud">
+    <section class="stats panel" aria-label="City statistics">
+      <div class="kicker">municipal systems / 1987</div>
+      <div class="stats-title"><span>VICE CITY</span><span class="live-mark" aria-label="simulation live"></span></div>
+      <div class="stat"><span>BUILDINGS</span><b id="buildings">0</b></div>
+      <div class="stat"><span>POPULATION</span><b id="population">0</b></div>
+      <div class="stat"><span>RENDER TIME</span><b id="render">0 ms</b></div>
+      <div class="stat"><span>FPS</span><b id="fps" data-warm="true">--</b></div>
+    </section>
+    <aside class="side panel" aria-label="City controls">
+      <div class="kicker">open world city generator</div>
+      <h1>Watch the city populate.</h1>
+      <p>Every grid is different. Change the light, add traffic, or start over.</p>
+      <div class="controls">
+        <button class="control" id="regen" type="button" aria-keyshortcuts="R">
+          <span class="control-label"><span class="control-icon" aria-hidden="true">↻</span><span>Regenerate city</span></span><span class="key">R</span>
+        </button>
+        <button class="control" id="day" type="button" aria-pressed="false" aria-keyshortcuts="D">
+          <span class="control-label"><span class="control-icon" aria-hidden="true">☼</span><span>Toggle day / night</span></span><span class="key">D</span>
+        </button>
+        <button class="control" id="quake" type="button" aria-keyshortcuts="E">
+          <span class="control-label"><span class="control-icon" aria-hidden="true">⌁</span><span>Earthquake mode</span></span><span class="key">E</span>
+        </button>
+        <button class="control" id="traffic" type="button" aria-pressed="false" aria-keyshortcuts="T">
+          <span class="control-label"><span class="control-icon" aria-hidden="true">▰</span><span>Toggle traffic</span></span><span class="key">T</span>
+        </button>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite">Generating a new city...</div>
+    </aside>
+    <div class="badge" id="badge" role="status" aria-live="polite">EARTHQUAKE</div>
+    <div class="legend panel"><kbd>R</kbd> regenerate &nbsp; <kbd>D</kbd> day / night &nbsp; <kbd>E</kbd> earthquake &nbsp; <kbd>T</kbd> traffic<br>scroll to zoom &nbsp; drag to pan &nbsp; arrow keys to pan</div>
+    <div class="crosshair" aria-hidden="true"></div>
+  </div>
+  <div class="sr-only" id="instructions">Use the arrow keys to pan, plus and minus to zoom, R to regenerate, D to toggle day and night, E for earthquake mode, and T to toggle traffic.</div>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+    (() => {
+      'use strict';
+
+      const sceneCanvas = document.getElementById('scene');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const scene = new THREE.Scene();
+      const camera = new THREE.OrthographicCamera(-32, 32, 20, -20, 0.1, 220);
+      camera.position.set(32, 38, 32);
+      const renderer = new THREE.WebGLRenderer({ canvas: sceneCanvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+
+      const world = new THREE.Group();
+      const roadLayer = new THREE.Group();
+      const trafficLayer = new THREE.Group();
+      const lightLayer = new THREE.Group();
+      scene.add(roadLayer, world, trafficLayer, lightLayer);
+
+      const daySky = new THREE.Color('#7d6f88');
+      const nightSky = new THREE.Color('#171933');
+      const dayFog = new THREE.Color('#756a82');
+      const nightFog = new THREE.Color('#191a38');
+      const sceneSky = daySky.clone();
+      scene.background = sceneSky;
+      scene.fog = new THREE.Fog(dayFog, 44, 116);
+      const sun = new THREE.DirectionalLight('#ffd195', 2.7);
+      sun.position.set(-30, 52, 24);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.left = -62;
+      sun.shadow.camera.right = 62;
+      sun.shadow.camera.top = 62;
+      sun.shadow.camera.bottom = -62;
+      sun.shadow.bias = -0.0004;
+      const hemi = new THREE.HemisphereLight('#ffd6aa', '#31344f', 1.55);
+      scene.add(sun, hemi);
+
+      const groundMaterial = new THREE.MeshStandardMaterial({ color: '#3c4252', roughness: .98, metalness: .02 });
+      const asphaltMaterial = new THREE.MeshStandardMaterial({ color: '#292d3d', roughness: .96 });
+      const laneMaterial = new THREE.MeshBasicMaterial({ color: '#8d7c69' });
+      const sidewalkMaterial = new THREE.MeshStandardMaterial({ color: '#64616a', roughness: .92 });
+      const windowMaterial = new THREE.MeshStandardMaterial({ color: '#546277', roughness: .45, emissive: '#111522', emissiveIntensity: 0 });
+      const windowMeshes = [];
+      const streetLights = [];
+      const trafficCars = [];
+      const buildings = [];
+      const roadCoordinates = [-19.2, 0, 19.2];
+      const GRID_LIMIT = 5;
+      const CELL = 6.4;
+      const ROAD_CELL = 3;
+      let seeded = Math.floor(Math.random() * 2147483647);
+      let generationStarted = 0;
+      let generationReveal = 0;
+      let structureCount = 0;
+      const systemNight = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      let targetNight = systemNight ? 1 : 0;
+      let nightBlend = targetNight;
+      let trafficEnabled = false;
+      let quakeUntil = 0;
+      let panX = 0;
+      let panZ = 0;
+      let zoom = 1;
+      let drag = null;
+      let lastTime = performance.now();
+      let frames = 0;
+      let fpsStamp = lastTime;
+
+      const $ = (id) => document.getElementById(id);
+      $('day').setAttribute('aria-pressed', String(Boolean(targetNight)));
+      $('day').querySelector('.control-icon').textContent = targetNight ? '☾' : '☼';
+      const random = () => {
+        seeded = (seeded * 16807) % 2147483647;
+        return (seeded - 1) / 2147483646;
+      };
+      const clearGroup = (group) => {
+        while (group.children.length) {
+          const child = group.children.pop();
+          child.traverse((node) => {
+            if (node.geometry) node.geometry.dispose();
+          });
+        }
+      };
+      const material = (color, roughness = .78, metalness = .04) => new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
+      const meshBox = (group, x, y, z, width, height, depth, mat, cast = true) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = cast;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        return mesh;
+      };
+      const setStatus = (message) => { $('status').textContent = message; };
+
+      function fitCamera() {
+        const aspect = Math.max(window.innerWidth, 1) / Math.max(window.innerHeight, 1);
+        const halfHeight = 21;
+        camera.left = -halfHeight * aspect;
+        camera.right = halfHeight * aspect;
+        camera.top = halfHeight;
+        camera.bottom = -halfHeight;
+        camera.zoom = zoom;
+        camera.position.set(32 + panX, 38, 32 + panZ);
+        camera.lookAt(panX * .12, 0, panZ * .12);
+        camera.updateProjectionMatrix();
+      }
+
+      function createGround() {
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(132, 132), groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -.08;
+        ground.receiveShadow = true;
+        roadLayer.add(ground);
+        roadCoordinates.forEach((coordinate) => {
+          const horizontal = meshBox(roadLayer, 0, .01, coordinate, 112, .05, 5.65, asphaltMaterial, false);
+          const vertical = meshBox(roadLayer, coordinate, .012, 0, 5.65, .05, 112, asphaltMaterial, false);
+          horizontal.receiveShadow = vertical.receiveShadow = true;
+          for (let mark = -50; mark <= 50; mark += 8) {
+            meshBox(roadLayer, mark + 1.4, .045, coordinate, 2.4, .015, .08, laneMaterial, false);
+            meshBox(roadLayer, coordinate, .046, mark + 1.4, .08, .015, 2.4, laneMaterial, false);
+          }
+        });
+      }
+
+      function createStreetLights() {
+        roadCoordinates.forEach((x) => roadCoordinates.forEach((z) => {
+          const pole = meshBox(lightLayer, x + 2.1, 1.25, z + 2.1, .08, 2.5, .08, material('#5c5060', .55), true);
+          meshBox(lightLayer, x + 2.1, 2.52, z + 2.1, .42, .08, .12, material('#78625c', .4), false);
+          const lamp = new THREE.PointLight('#ffb95e', .4, 8, 2);
+          lamp.position.set(x + 2.1, 2.38, z + 2.1);
+          lightLayer.add(lamp);
+          streetLights.push(lamp);
+          pole.userData.streetLight = true;
+        }));
+      }
+
+      function addWindows(group, x, z, width, depth, height, style) {
+        const levels = Math.max(1, Math.floor((height - 1.2) / 1.65));
+        const columns = style === 'industrial' ? 2 : Math.max(2, Math.floor(width / 1.1));
+        for (let row = 0; row < levels; row += 1) {
+          const y = 1.15 + row * 1.65;
+          for (let column = 0; column < columns; column += 1) {
+            const px = x - width * .38 + (column * width * .76) / Math.max(columns - 1, 1);
+            const front = new THREE.Mesh(new THREE.BoxGeometry(.42, .42, .055), windowMaterial);
+            front.position.set(px, y, z - depth / 2 - .035);
+            front.userData.window = true;
+            front.castShadow = false;
+            group.add(front);
+            windowMeshes.push(front);
+            if (style !== 'industrial') {
+              const side = new THREE.Mesh(new THREE.BoxGeometry(.055, .42, .42), windowMaterial);
+              side.position.set(x - width / 2 - .035, y, z - depth * .3 + (column * depth * .6) / Math.max(columns - 1, 1));
+              side.userData.window = true;
+              side.castShadow = false;
+              group.add(side);
+              windowMeshes.push(side);
+            }
+          }
+        }
+      }
+
+      function addRoof(group, x, z, width, depth, height, style) {
+        if (style === 'residential') {
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.min(width, depth) * .7, 1.25, 4), material('#343447', .9));
+          roof.position.set(x, height + .62, z);
+          roof.rotation.y = Math.PI / 4;
+          roof.castShadow = true;
+          group.add(roof);
+        } else if (style === 'commercial') {
+          meshBox(group, x, height + .18, z, width * .78, .35, depth * .78, material('#3d3b50', .85), true);
+          if (height > 9) meshBox(group, x + width * .22, height + .45, z - depth * .12, .52, .42, .72, material('#4a4252', .8), true);
+        } else {
+          meshBox(group, x, height + .22, z, width * .7, .42, depth * .7, material('#4c4c54', .94), true);
+          meshBox(group, x - width * .16, height + .48, z + depth * .08, .35, .13, .75, material('#8b6f5b', .7), false);
+        }
+      }
+
+      function createBuilding(gx, gz) {
+        const x = gx * CELL;
+        const z = gz * CELL;
+        const roll = random();
+        const zoneRoll = (Math.abs(gx * 3 + gz * 5) + Math.floor(random() * 4)) % 4;
+        const style = zoneRoll === 0 ? 'residential' : zoneRoll === 1 ? 'commercial' : zoneRoll === 2 ? 'industrial' : 'mixed';
+        const width = 3.35 + random() * 1.55;
+        const depth = 3.25 + random() * 1.6;
+        const height = style === 'residential' ? 3.2 + roll * 6.4 : style === 'industrial' ? 2.7 + roll * 3.4 : 5.1 + roll * 11.6;
+        const palette = style === 'residential' ? ['#9e7175', '#af8272', '#7f7182'] : style === 'commercial' ? ['#617589', '#6e788a', '#657e86'] : style === 'industrial' ? ['#77725f', '#837a68', '#6a776f'] : ['#987b67', '#776e7e', '#8c706f'];
+        const group = new THREE.Group();
+        group.position.set((random() - .5) * .5, 0, (random() - .5) * .5);
+        const body = meshBox(group, x, height / 2, z, width, height, depth, material(palette[Math.floor(random() * palette.length)], .82), true);
+        body.userData.structure = true;
+        addWindows(group, x, z, width, depth, height, style);
+        addRoof(group, x, z, width, depth, height, style);
+        group.userData.revealAt = (gz + GRID_LIMIT) * 48 + (gx + GRID_LIMIT) * 14;
+        world.add(group);
+        buildings.push(group);
+      }
+
+      function createPlaza(x, z) {
+        const group = new THREE.Group();
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.1, .18, 16), material('#a77b6d', .92));
+        pad.position.set(x, .09, z);
+        pad.receiveShadow = true;
+        group.add(pad);
+        meshBox(group, x, .18, z, 2.3, .12, 2.3, material('#c5a078', .75), false);
+        const fountain = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.28, 1.7, 10), material('#8f8a91', .65, .15));
+        fountain.position.set(x, .96, z);
+        fountain.castShadow = true;
+        group.add(fountain);
+        const glow = new THREE.PointLight('#ffbd76', .8, 10);
+        glow.position.set(x, 2.2, z);
+        group.add(glow);
+        world.add(group);
+      }
+
+      function createPark(x, z) {
+        const group = new THREE.Group();
+        const lawn = meshBox(group, x, .08, z, 8.8, .16, 8.8, material('#557264', .96), false);
+        lawn.receiveShadow = true;
+        for (let i = 0; i < 8; i += 1) {
+          const treeX = x - 3 + (i % 4) * 2;
+          const treeZ = z - 2.4 + Math.floor(i / 4) * 4.4;
+          meshBox(group, treeX, .9, treeZ, .28, 1.8, .28, material('#594a3f', .95), true);
+          const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 0), material(i % 2 ? '#4e795f' : '#66815f', .98));
+          crown.position.set(treeX, 2.15, treeZ);
+          crown.castShadow = true;
+          group.add(crown);
+        }
+        world.add(group);
+      }
+
+      function createTower(x, z) {
+        const group = new THREE.Group();
+        const height = 18;
+        meshBox(group, x, height / 2, z, 4.7, height, 4.7, material('#8d7e8a', .7, .08), true);
+        addWindows(group, x, z, 4.7, 4.7, height, 'commercial');
+        meshBox(group, x, height + 1.1, z, 2.8, .35, 2.8, material('#4a4355', .65), true);
+        meshBox(group, x, height + 3.2, z, .18, 4.1, .18, material('#d29b6b', .45, .15), true);
+        const beacon = new THREE.PointLight('#ff8c5e', .65, 15);
+        beacon.position.set(x, height + 2.8, z);
+        group.add(beacon);
+        world.add(group);
+      }
+
+      function createTraffic() {
+        clearGroup(trafficLayer);
+        trafficCars.length = 0;
+        const carColors = ['#e77368', '#6f9eb0', '#e2b45f', '#8578ac', '#d5d1bd'];
+        for (let i = 0; i < 18; i += 1) {
+          const horizontal = i % 2 === 0;
+          const lane = roadCoordinates[Math.floor(i / 6) % roadCoordinates.length] + (i % 3 === 0 ? -.88 : .88);
+          const car = meshBox(trafficLayer, 0, .24, 0, horizontal ? 1.05 : .48, .25, horizontal ? .48 : 1.05, material(carColors[i % carColors.length], .5, .05), true);
+          const lightA = meshBox(car, horizontal ? -.35 : -.16, .02, horizontal ? -.17 : -.35, horizontal ? .12 : .05, .04, horizontal ? .05 : .12, material('#f7df9f', .32, .1), false);
+          lightA.castShadow = false;
+          car.userData = { horizontal, lane, offset: (i * 11) % 56 - 28, speed: .65 + (i % 4) * .12 };
+          trafficCars.push(car);
+        }
+        trafficLayer.visible = trafficEnabled;
+      }
+
+      function updateLighting(delta) {
+        const target = targetNight;
+        nightBlend = reducedMotion ? target : THREE.MathUtils.lerp(nightBlend, target, Math.min(1, delta * 2.4));
+        sceneSky.lerpColors(daySky, nightSky, nightBlend);
+        scene.fog.color.lerpColors(dayFog, nightFog, nightBlend);
+        hemi.intensity = THREE.MathUtils.lerp(1.55, .48, nightBlend);
+        sun.intensity = THREE.MathUtils.lerp(2.7, .16, nightBlend);
+        sun.color.lerpColors(new THREE.Color('#ffd195'), new THREE.Color('#8296e8'), nightBlend);
+        sun.position.set(THREE.MathUtils.lerp(-30, 18, nightBlend), THREE.MathUtils.lerp(52, 25, nightBlend), 24);
+        windowMaterial.color.lerpColors(new THREE.Color('#546277'), new THREE.Color('#ffc56d'), nightBlend);
+        windowMaterial.emissive.lerpColors(new THREE.Color('#111522'), new THREE.Color('#ff8d2d'), nightBlend);
+        windowMaterial.emissiveIntensity = nightBlend * 1.8;
+        streetLights.forEach((light) => { light.intensity = nightBlend * 1.6; });
+      }
+
+      function generateCity() {
+        generationStarted = performance.now();
+        generationReveal = generationStarted;
+        seeded = Math.floor(Math.random() * 2147483647);
+        clearGroup(world);
+        clearGroup(roadLayer);
+        clearGroup(lightLayer);
+        windowMeshes.length = 0;
+        streetLights.length = 0;
+        buildings.length = 0;
+        createGround();
+        for (let gx = -GRID_LIMIT; gx <= GRID_LIMIT; gx += 1) {
+          for (let gz = -GRID_LIMIT; gz <= GRID_LIMIT; gz += 1) {
+            if (gx % ROAD_CELL === 0 || gz % ROAD_CELL === 0) continue;
+            if (gx === -4 && gz === -4) { createPlaza(gx * CELL, gz * CELL); continue; }
+            if (gx === 4 && gz === 4) { createPark(gx * CELL, gz * CELL); continue; }
+            if (gx === 4 && gz === -4) { createTower(gx * CELL, gz * CELL); continue; }
+            const sidewalk = meshBox(world, gx * CELL, .08, gz * CELL, 5.7, .16, 5.7, sidewalkMaterial, false);
+            sidewalk.receiveShadow = true;
+            createBuilding(gx, gz);
+          }
+        }
+        createStreetLights();
+        structureCount = buildings.length + 3;
+        $('buildings').textContent = structureCount;
+        $('population').textContent = (structureCount * Math.round(38 + random() * 32)).toLocaleString();
+        $('render').textContent = Math.round(performance.now() - generationStarted) + ' ms';
+        createTraffic();
+        setStatus(reducedMotion ? 'City ready. Reduced motion is on.' : 'City ready. Buildings are settling in.');
+      }
+
+      function updateReveal(now) {
+        buildings.forEach((building) => {
+          const delay = reducedMotion ? 0 : building.userData.revealAt;
+          const progress = reducedMotion ? 1 : Math.min(1, Math.max(0, (now - generationReveal - delay) / 420));
+          const eased = 1 - Math.pow(1 - progress, 3);
+          building.scale.y = Math.max(.05, eased);
+          building.visible = progress > 0;
+        });
+      }
+
+      function updateTraffic(seconds) {
+        if (!trafficEnabled) return;
+        trafficCars.forEach((car) => {
+          const data = car.userData;
+          const distance = reducedMotion ? data.offset : ((seconds * data.speed * 5 + data.offset + 28) % 56) - 28;
+          if (data.horizontal) {
+            car.position.set(distance, .24, data.lane);
+            car.rotation.y = 0;
+          } else {
+            car.position.set(data.lane, .24, distance);
+            car.rotation.y = Math.PI / 2;
+          }
+        });
+      }
+
+      function triggerEarthquake() {
+        quakeUntil = performance.now() + 3000;
+        $('badge').classList.add('show');
+        setStatus(reducedMotion ? 'Earthquake acknowledged. Motion is reduced.' : 'Earthquake in progress. Hold on.');
+        window.setTimeout(() => $('badge').classList.remove('show'), 3000);
+      }
+
+      function toggleNight() {
+        targetNight = targetNight ? 0 : 1;
+        $('day').setAttribute('aria-pressed', String(Boolean(targetNight)));
+        $('day').querySelector('.control-icon').textContent = targetNight ? '☾' : '☼';
+        setStatus(targetNight ? 'Night cycle engaged. Windows are coming alive.' : 'Day cycle engaged. Long shadows are back.');
+      }
+
+      function toggleTraffic() {
+        trafficEnabled = !trafficEnabled;
+        $('traffic').setAttribute('aria-pressed', String(trafficEnabled));
+        trafficLayer.visible = trafficEnabled;
+        setStatus(trafficEnabled ? 'Traffic is moving through the grid.' : 'Traffic cleared from the streets.');
+      }
+
+      function handleKey(event) {
+        const key = event.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', '+', '=', '-', '_', 'r', 'd', 'e', 't'].includes(key)) event.preventDefault();
+        if (key === 'r') generateCity();
+        if (key === 'd') toggleNight();
+        if (key === 'e') triggerEarthquake();
+        if (key === 't') toggleTraffic();
+        if (key === 'arrowleft') { panX -= 2.2 / zoom; fitCamera(); }
+        if (key === 'arrowright') { panX += 2.2 / zoom; fitCamera(); }
+        if (key === 'arrowup') { panZ -= 2.2 / zoom; fitCamera(); }
+        if (key === 'arrowdown') { panZ += 2.2 / zoom; fitCamera(); }
+        if (key === '+' || key === '=') { zoom = Math.min(1.75, zoom * 1.08); fitCamera(); }
+        if (key === '-' || key === '_') { zoom = Math.max(.62, zoom * .92); fitCamera(); }
+      }
+
+      $('regen').addEventListener('click', generateCity);
+      $('day').addEventListener('click', toggleNight);
+      $('quake').addEventListener('click', triggerEarthquake);
+      $('traffic').addEventListener('click', toggleTraffic);
+      window.addEventListener('keydown', handleKey);
+      window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight, false); fitCamera(); });
+      sceneCanvas.addEventListener('wheel', (event) => {
+        event.preventDefault();
+        zoom = Math.max(.62, Math.min(1.75, zoom * (event.deltaY < 0 ? 1.08 : .92)));
+        fitCamera();
+      }, { passive: false });
+      sceneCanvas.addEventListener('pointerdown', (event) => {
+        sceneCanvas.focus();
+        sceneCanvas.setPointerCapture(event.pointerId);
+        drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      });
+      sceneCanvas.addEventListener('pointermove', (event) => {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        panX -= (event.clientX - drag.x) * .075 / zoom;
+        panZ += (event.clientY - drag.y) * .075 / zoom;
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+        fitCamera();
+      });
+      sceneCanvas.addEventListener('pointerup', () => { drag = null; });
+      sceneCanvas.addEventListener('pointercancel', () => { drag = null; });
+
+      function frame(now) {
+        const delta = Math.min(.05, (now - lastTime) / 1000);
+        lastTime = now;
+        frames += 1;
+        if (now - fpsStamp >= 1000) {
+          $('fps').textContent = String(frames);
+          frames = 0;
+          fpsStamp = now;
+        }
+        updateLighting(delta);
+        updateReveal(now);
+        updateTraffic(now / 1000);
+        const shaking = now < quakeUntil && !reducedMotion;
+        if (shaking) {
+          const strength = .11 * Math.max(0, (quakeUntil - now) / 3000);
+          const sway = Math.sin(now * .052) * strength;
+          world.position.set(Math.sin(now * .073) * strength, Math.cos(now * .061) * strength, sway);
+          camera.position.x = 32 + panX + Math.sin(now * .12) * strength * 3;
+          camera.position.z = 32 + panZ + Math.cos(now * .1) * strength * 3;
+          camera.lookAt(panX * .12, 0, panZ * .12);
+        } else {
+          world.position.set(0, 0, 0);
+          camera.position.set(32 + panX, 38, 32 + panZ);
+          camera.lookAt(panX * .12, 0, panZ * .12);
+        }
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(frame);
+      }
+
+      generateCity();
+      fitCamera();
+      window.requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

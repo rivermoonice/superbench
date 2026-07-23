@@ -1,0 +1,20 @@
+{
+  "benchmark": "05-petri-dish",
+  "model": {
+    "name": "Cursor Assistant",
+    "provider": "Cursor",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-09-005",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 2, "bytes": 27554 },
+  "warnings": [
+    "No external libraries used - pure Canvas 2D API",
+    "Simulation uses requestAnimationFrame for smooth 60fps",
+    "Trail effects and chart updates throttled when prefers-reduced-motion is active"
+  ]
+}

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vice City — Open World Generator</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="c" aria-label="City view"></canvas>
+
+  <div id="stats" aria-live="polite">
+    <div><span class="k">Buildings</span> <span id="stat-buildings">0</span></div>
+    <div><span class="k">Population</span> <span id="stat-pop">0</span></div>
+    <div><span class="k">Render</span> <span id="stat-render">0 ms</span></div>
+  </div>
+
+  <div id="fps">FPS: —</div>
+  <div id="earthquake-badge" class="hidden" role="status">EARTHQUAKE</div>
+
+  <aside id="sidebar" aria-label="City controls">
+    <h1>Vice City</h1>
+    <p class="sub">Procedural skyline</p>
+    <button type="button" id="btn-regen">Regenerate City</button>
+    <button type="button" id="btn-daynight">Toggle Day/Night</button>
+    <button type="button" id="btn-quake">Earthquake Mode</button>
+    <button type="button" id="btn-traffic">Toggle Traffic</button>
+  </aside>
+
+  <div id="legend">REGENERATE · DAY/NIGHT · EARTHQUAKE · TRAFFIC · scroll to zoom · drag to pan</div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>Vice City - Living City Generator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #18222b;
+      --muted: #5d6870;
+      --paper: rgba(244, 239, 223, .88);
+      --paper-solid: #eee8d8;
+      --line: rgba(24, 34, 43, .18);
+      --accent: #c43f2e;
+      --accent-ink: #fffaf1;
+      --soft: rgba(255, 250, 240, .58);
+      --shadow: rgba(34, 38, 43, .22);
+    }
+
+    :root[data-theme="night"] {
+      color-scheme: dark;
+      --ink: #f1ead8;
+      --muted: #a8adad;
+      --paper: rgba(10, 18, 34, .88);
+      --paper-solid: #0b1426;
+      --line: rgba(214, 224, 230, .17);
+      --accent: #f2a93b;
+      --accent-ink: #211407;
+      --soft: rgba(31, 45, 66, .58);
+      --shadow: rgba(0, 0, 0, .48);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+
+    body {
+      background: #9db6bb;
+      color: var(--ink);
+      font-family: "Arial Narrow", "Avenir Next Condensed", "Roboto Condensed", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      transition: background-color .8s ease, color .5s ease;
+    }
+
+    button, input { font: inherit; }
+
+    #city-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+      cursor: grab;
+    }
+
+    #city-canvas:active { cursor: grabbing; }
+    #city-canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: -5px; }
+
+    .eyebrow,
+    .metric-label,
+    .status-label,
+    .legend,
+    .control-kicker,
+    .key {
+      text-transform: uppercase;
+      letter-spacing: .13em;
+      font-weight: 800;
+    }
+
+    .glass {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 55px var(--shadow), inset 0 1px rgba(255,255,255,.18);
+      backdrop-filter: blur(18px) saturate(1.05);
+      -webkit-backdrop-filter: blur(18px) saturate(1.05);
+    }
+
+    .brand {
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(2rem, 4vw, 4.8rem);
+      line-height: .8;
+      letter-spacing: -.075em;
+      text-transform: uppercase;
+      font-weight: 950;
+      text-shadow: 0 2px 20px rgba(255,255,255,.18);
+    }
+
+    .brand .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .brand .eyebrow::before {
+      content: "";
+      width: 22px;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .stats {
+      position: fixed;
+      z-index: 5;
+      top: 130px;
+      left: 24px;
+      width: 214px;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .metric {
+      min-height: 70px;
+      padding: 13px 16px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .metric:last-child { border-bottom: 0; }
+
+    .metric-label {
+      display: block;
+      color: var(--muted);
+      font-size: 9px;
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      display: block;
+      font-size: 27px;
+      font-weight: 850;
+      letter-spacing: -.04em;
+      line-height: 1;
+    }
+
+    .metric-unit { color: var(--muted); font-size: 11px; font-weight: 700; margin-left: 3px; }
+
+    aside {
+      position: fixed;
+      z-index: 6;
+      top: 0;
+      right: 0;
+      width: min(332px, 32vw);
+      height: 100dvh;
+      padding: 22px 20px max(22px, env(safe-area-inset-bottom));
+      border-radius: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .side-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .side-title { margin: 0; font-size: 12px; line-height: 1; letter-spacing: .13em; text-transform: uppercase; }
+    .live { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 9px; letter-spacing: .11em; text-transform: uppercase; font-weight: 800; }
+    .live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #4d9a62; box-shadow: 0 0 0 3px rgba(77,154,98,.15); }
+    .fps { font-size: 22px; font-weight: 900; letter-spacing: -.04em; }
+    .fps small { color: var(--muted); font-size: 9px; letter-spacing: .11em; margin-left: 3px; }
+
+    .district-card {
+      padding: 16px 0 17px;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .control-kicker { display: block; color: var(--muted); font-size: 9px; margin-bottom: 8px; }
+    .district-name { margin: 0 0 5px; font-size: 24px; line-height: 1; letter-spacing: -.04em; }
+    .district-meta { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+
+    .controls { display: grid; gap: 9px; }
+
+    .control {
+      width: 100%;
+      min-height: 56px;
+      padding: 11px 12px;
+      color: var(--ink);
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 0;
+      display: grid;
+      grid-template-columns: 30px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color .2s ease, border-color .2s ease, transform .16s ease, color .2s ease;
+    }
+
+    .control:hover { border-color: var(--accent); background: color-mix(in srgb, var(--soft), var(--accent) 8%); }
+    .control:active { transform: translateY(1px); }
+    .control:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .control.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .control-icon { font-size: 21px; line-height: 1; font-weight: 300; text-align: center; }
+    .control-copy strong { display: block; font-size: 13px; line-height: 1.1; }
+    .control-copy small { display: block; color: var(--muted); font-size: 9px; line-height: 1.2; margin-top: 3px; }
+    .control.active .control-copy small, .control.active .key { color: var(--accent-ink); opacity: .72; }
+    .key { min-width: 23px; padding: 4px; border: 1px solid currentColor; color: var(--muted); font-size: 8px; text-align: center; opacity: .72; }
+
+    .sidebar-note {
+      margin-top: auto;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.55;
+    }
+
+    .sidebar-note strong { color: var(--ink); }
+
+    .legend {
+      position: fixed;
+      z-index: 7;
+      right: 352px;
+      bottom: 22px;
+      max-width: calc(100vw - 390px);
+      padding: 10px 12px;
+      color: var(--ink);
+      background: var(--paper);
+      border-left: 3px solid var(--accent);
+      font-size: 8px;
+      line-height: 1.6;
+      box-shadow: 0 10px 35px var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+
+    #quake-badge {
+      position: fixed;
+      z-index: 10;
+      top: 28px;
+      left: 50%;
+      transform: translate(-50%, -18px);
+      padding: 10px 16px;
+      color: #fff;
+      background: #c43f2e;
+      border: 1px solid rgba(255,255,255,.38);
+      font-size: 11px;
+      letter-spacing: .18em;
+      font-weight: 950;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+
+    #quake-badge.show { opacity: 1; transform: translate(-50%, 0); }
+
+    #toast {
+      position: fixed;
+      z-index: 12;
+      left: 50%;
+      bottom: 26px;
+      transform: translate(-50%, 12px);
+      padding: 9px 13px;
+      color: var(--accent-ink);
+      background: var(--accent);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #d5cbae; transition: opacity .45s ease; }
+    #loading.done { opacity: 0; pointer-events: none; }
+    .loader-mark { width: 76px; height: 76px; position: relative; }
+    .loader-mark span { position: absolute; width: 22px; background: #17222a; bottom: 0; transform-origin: bottom; animation: load-rise .8s ease-in-out infinite alternate; }
+    .loader-mark span:nth-child(1) { left: 0; height: 35px; }
+    .loader-mark span:nth-child(2) { left: 27px; height: 68px; animation-delay: .15s; }
+    .loader-mark span:nth-child(3) { left: 54px; height: 49px; animation-delay: .3s; }
+    @keyframes load-rise { from { transform: scaleY(.25); opacity: .45; } to { transform: scaleY(1); opacity: 1; } }
+
+    @media (max-width: 780px) {
+      .brand { top: 15px; left: 14px; }
+      .brand h1 { font-size: 32px; }
+      .brand .eyebrow { margin-bottom: 7px; }
+      .stats { top: 76px; left: 14px; width: 142px; }
+      .metric { min-height: 52px; padding: 9px 11px; }
+      .metric-value { font-size: 19px; }
+      aside { top: auto; width: 100%; height: auto; min-height: 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); gap: 10px; }
+      .side-title, .district-card, .sidebar-note { display: none; }
+      .side-top { justify-content: flex-end; position: fixed; top: 12px; right: 14px; padding: 8px 10px; background: var(--paper); border: 1px solid var(--line); }
+      .controls { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+      .control { min-height: 55px; padding: 8px 3px; display: flex; flex-direction: column; justify-content: center; gap: 2px; text-align: center; }
+      .control-icon { font-size: 18px; }
+      .control-copy strong { font-size: 9px; }
+      .control-copy small, .key { display: none; }
+      .legend { display: none; }
+      #toast { bottom: 86px; }
+    }
+
+    @media (prefers-reduced-transparency: reduce) { .glass, .legend, .side-top { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--paper-solid); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loading" role="status" aria-label="Generating city"><div class="loader-mark" aria-hidden="true"><span></span><span></span><span></span></div></div>
+  <canvas id="city-canvas" tabindex="0" aria-label="Interactive three-dimensional generated city. Drag to pan and scroll to zoom."></canvas>
+
+  <header class="brand" aria-label="Vice City generator">
+    <div class="eyebrow">Municipal simulator · live</div>
+    <h1>Vice<br>City</h1>
+  </header>
+
+  <section class="stats glass" aria-label="City statistics">
+    <div class="metric"><span class="metric-label">Buildings</span><span class="metric-value" id="buildings">000</span></div>
+    <div class="metric"><span class="metric-label">Population</span><span class="metric-value" id="population">0</span></div>
+    <div class="metric"><span class="metric-label">Render time</span><span class="metric-value" id="render-time">0<span class="metric-unit">ms</span></span></div>
+  </section>
+
+  <aside class="glass" aria-label="City controls">
+    <div class="side-top">
+      <h2 class="side-title">City operations</h2>
+      <div class="live"><span class="fps" id="fps">60<small>FPS</small></span></div>
+    </div>
+
+    <div class="district-card">
+      <span class="control-kicker">Current generation</span>
+      <h3 class="district-name" id="district-name">Harbor Meridian</h3>
+      <p class="district-meta" id="district-meta">Mixed-use grid · plaza landmark</p>
+    </div>
+
+    <div class="controls">
+      <button class="control" id="regenerate" type="button" aria-label="Regenerate city">
+        <span class="control-icon" aria-hidden="true">↻</span><span class="control-copy"><strong>Regenerate city</strong><small>Build a unique district</small></span><span class="key">R</span>
+      </button>
+      <button class="control" id="theme" type="button" aria-pressed="false" aria-label="Toggle day and night">
+        <span class="control-icon" aria-hidden="true">◐</span><span class="control-copy"><strong id="theme-label">Switch to night</strong><small>Change sky and lights</small></span><span class="key">N</span>
+      </button>
+      <button class="control" id="quake" type="button" aria-label="Start a three second earthquake">
+        <span class="control-icon" aria-hidden="true">≋</span><span class="control-copy"><strong>Earthquake mode</strong><small>3 second seismic event</small></span><span class="key">E</span>
+      </button>
+      <button class="control" id="traffic" type="button" aria-pressed="false" aria-label="Toggle traffic">
+        <span class="control-icon" aria-hidden="true">→</span><span class="control-copy"><strong>Enable traffic</strong><small>Populate the road grid</small></span><span class="key">T</span>
+      </button>
+    </div>
+
+    <p class="sidebar-note"><strong>Fixed isometric survey.</strong><br>Drag to pan · scroll or pinch to zoom.</p>
+  </aside>
+
+  <div class="legend" aria-hidden="true">Regenerate · day/night · earthquake · traffic · scroll to zoom · drag to pan</div>
+  <div id="quake-badge" role="status">Earthquake · magnitude 6.2</div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const canvas = document.querySelector('#city-canvas');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const ui = {
+      buildings: document.querySelector('#buildings'),
+      population: document.querySelector('#population'),
+      render: document.querySelector('#render-time'),
+      fps: document.querySelector('#fps'),
+      district: document.querySelector('#district-name'),
+      meta: document.querySelector('#district-meta'),
+      theme: document.querySelector('#theme'),
+      themeLabel: document.querySelector('#theme-label'),
+      traffic: document.querySelector('#traffic'),
+      quake: document.querySelector('#quake'),
+      regenerate: document.querySelector('#regenerate'),
+      badge: document.querySelector('#quake-badge'),
+      toast: document.querySelector('#toast'),
+      loading: document.querySelector('#loading')
+    };
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x9fb4b6, .0034);
+    const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .2, 900);
+    camera.position.set(145, 132, 145);
+    camera.lookAt(0, 0, 0);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableRotate = false;
+    controls.enablePan = true;
+    controls.enableDamping = !reducedMotion;
+    controls.dampingFactor = .08;
+    controls.screenSpacePanning = true;
+    controls.minDistance = 105;
+    controls.maxDistance = 320;
+    controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
+    controls.mouseButtons.RIGHT = THREE.MOUSE.PAN;
+    controls.touches.ONE = THREE.TOUCH.PAN;
+    controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+    controls.target.set(0, 3, 0);
+
+    const cityRoot = new THREE.Group();
+    const trafficRoot = new THREE.Group();
+    scene.add(cityRoot, trafficRoot);
+
+    const hemi = new THREE.HemisphereLight(0xdde9e7, 0x665944, 1.75);
+    const sun = new THREE.DirectionalLight(0xffdc9a, 3.5);
+    sun.position.set(-85, 125, 55);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -125;
+    sun.shadow.camera.right = 125;
+    sun.shadow.camera.top = 125;
+    sun.shadow.camera.bottom = -125;
+    sun.shadow.camera.near = 20;
+    sun.shadow.camera.far = 300;
+    sun.shadow.bias = -.0002;
+    scene.add(hemi, sun);
+
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffe4aa }));
+    moon.position.set(-75, 95, -145);
+    moon.visible = false;
+    scene.add(moon);
+
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(430, 32, 18),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: { topColor: { value: new THREE.Color(0x6b98b1) }, bottomColor: { value: new THREE.Color(0xf2c581) }, offset: { value: 50 }, exponent: { value: .7 } },
+        vertexShader: 'varying vec3 vWorldPosition; void main(){ vec4 worldPosition = modelMatrix * vec4(position,1.0); vWorldPosition=worldPosition.xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+        fragmentShader: 'uniform vec3 topColor; uniform vec3 bottomColor; uniform float offset; uniform float exponent; varying vec3 vWorldPosition; void main(){ float h=normalize(vWorldPosition+offset).y; gl_FragColor=vec4(mix(bottomColor,topColor,max(pow(max(h,0.0),exponent),0.0)),1.0); }'
+      })
+    );
+    scene.add(sky);
+
+    const DAY = {
+      skyTop: new THREE.Color(0x6b98b1), skyBottom: new THREE.Color(0xf4c77d), fog: new THREE.Color(0x9fb4b6),
+      hemiSky: new THREE.Color(0xdde9e7), hemiGround: new THREE.Color(0x665944), sun: new THREE.Color(0xffdc9a),
+      sunPower: 3.5, hemiPower: 1.75, exposure: 1, ground: new THREE.Color(0x6d7a6b), road: new THREE.Color(0x454b4c)
+    };
+    const NIGHT = {
+      skyTop: new THREE.Color(0x061025), skyBottom: new THREE.Color(0x243552), fog: new THREE.Color(0x0c1930),
+      hemiSky: new THREE.Color(0x4e6390), hemiGround: new THREE.Color(0x071021), sun: new THREE.Color(0x8ca6d7),
+      sunPower: .55, hemiPower: .58, exposure: .72, ground: new THREE.Color(0x17262a), road: new THREE.Color(0x101823)
+    };
+
+    const state = {
+      night: prefersDark,
+      targetTheme: prefersDark ? 1 : 0,
+      themeMix: prefersDark ? 1 : 0,
+      traffic: false,
+      quakeUntil: 0,
+      generatedAt: 0,
+      buildings: [],
+      facadeTextures: [],
+      windowMaterials: [],
+      streetLights: [],
+      cars: [],
+      roadsX: [],
+      roadsZ: [],
+      cityBounds: 100,
+      originalCamera: new THREE.Vector3(),
+      quakeActive: false
+    };
+
+    function rngFactory(seed) {
+      let t = seed >>> 0;
+      return () => { t += 0x6D2B79F5; let n = t; n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; };
+    }
+
+    function choose(rng, array) { return array[Math.floor(rng() * array.length)]; }
+    function range(rng, min, max) { return min + (max - min) * rng(); }
+
+    function disposeObject(root) {
+      root.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+          materials.forEach(material => { if (material.map) material.map.dispose(); material.dispose(); });
+        }
+      });
+      root.clear();
+    }
+
+    function facadeTexture(seed, night = false) {
+      const rng = rngFactory(seed);
+      const c = document.createElement('canvas');
+      c.width = 96; c.height = 192;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, c.width, c.height);
+      const cols = 4 + Math.floor(rng() * 3);
+      const rows = 10 + Math.floor(rng() * 7);
+      const gapX = 5, gapY = 5;
+      const w = (c.width - gapX * (cols + 1)) / cols;
+      const h = (c.height - gapY * (rows + 1)) / rows;
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const lit = rng() > (night ? .43 : .77);
+        g.fillStyle = lit ? (night ? choose(rng, ['#ffc86b','#ffdba0','#f3a84e']) : '#d8e7df') : (night ? '#111a27' : '#41515a');
+        g.globalAlpha = lit ? 1 : .78;
+        g.fillRect(gapX + x * (w + gapX), gapY + y * (h + gapY), w, h);
+      }
+      g.globalAlpha = 1;
+      const texture = new THREE.CanvasTexture(c);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.magFilter = THREE.NearestFilter;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      return texture;
+    }
+
+    function makeBuilding(rng, x, z, w, d, height, zone, rowDelay, special = false) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+      const palettes = {
+        residential: [0xb98d6e, 0xc4ad90, 0x9d7664],
+        commercial: [0x779397, 0x637f88, 0x8a9b98],
+        industrial: [0x9a8b72, 0x756e60, 0x887965],
+        mixed: [0xb58e72, 0x72898a, 0xa19982]
+      };
+      const bodyMaterial = new THREE.MeshStandardMaterial({ color: choose(rng, palettes[zone]), roughness: .76, metalness: zone === 'commercial' ? .18 : .04 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), bodyMaterial);
+      body.position.y = height / 2;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      const seed = Math.floor(rng() * 1e9);
+      const texture = facadeTexture(seed, state.night);
+      state.facadeTextures.push({ texture, seed });
+      const windowMat = new THREE.MeshStandardMaterial({ map: texture, transparent: true, emissive: new THREE.Color(0xffb54a), emissiveIntensity: state.night ? .95 : 0, roughness: .48 });
+      state.windowMaterials.push(windowMat);
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(w * .82, height * .78), windowMat);
+      front.position.set(0, height * .5, d / 2 + .015);
+      group.add(front);
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(d * .82, height * .78), windowMat);
+      side.position.set(w / 2 + .015, height * .5, 0);
+      side.rotation.y = Math.PI / 2;
+      group.add(side);
+
+      const roofType = special ? 'spire' : choose(rng, ['plant', 'flat', 'antenna', 'slab']);
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x4b5350, roughness: .7, metalness: .15 });
+      if (roofType === 'plant') {
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w * .45, 1.1, d * .42), roofMat);
+        roof.position.y = height + .55; roof.castShadow = true; group.add(roof);
+      } else if (roofType === 'slab') {
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w * .92, .45, d * .92), roofMat);
+        roof.position.y = height + .22; group.add(roof);
+      } else if (roofType === 'antenna' || roofType === 'spire') {
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, special ? 12 : 5, 6), roofMat);
+        mast.position.y = height + (special ? 6 : 2.5); group.add(mast);
+        if (special) {
+          const crown = new THREE.Mesh(new THREE.CylinderGeometry(w * .22, w * .34, 5, 8), new THREE.MeshStandardMaterial({ color: 0xc7ae6c, metalness: .5, roughness: .35 }));
+          crown.position.y = height + 2.5; crown.castShadow = true; group.add(crown);
+        }
+      }
+
+      group.userData.finalScaleY = 1;
+      group.userData.riseStart = reducedMotion ? 0 : performance.now() + rowDelay;
+      group.userData.height = height;
+      if (!reducedMotion) group.scale.y = .001;
+      cityRoot.add(group);
+      state.buildings.push(group);
+      return group;
+    }
+
+    function addTree(rng, x, z) {
+      const group = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.17, .25, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x674a31, roughness: 1 }));
+      trunk.position.y = .9;
+      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(range(rng, .8, 1.3), 0), new THREE.MeshStandardMaterial({ color: choose(rng, [0x345f42, 0x48754b, 0x526c3e]), roughness: 1 }));
+      crown.position.y = 2.25;
+      group.add(trunk, crown); group.position.set(x, .08, z); group.castShadow = true; cityRoot.add(group);
+    }
+
+    function addStreetLight(x, z) {
+      const group = new THREE.Group();
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x30383b, metalness: .4, roughness: .5 });
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, 2.7, 6), poleMat);
+      pole.position.y = 1.35;
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffc15d, transparent: true, opacity: state.night ? 1 : .08 });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(.18, 8, 6), bulbMat); bulb.position.y = 2.72;
+      group.position.set(x, .06, z); group.add(pole, bulb); cityRoot.add(group);
+      state.streetLights.push(bulbMat);
+    }
+
+    function generateCity() {
+      const started = performance.now();
+      disposeObject(cityRoot);
+      disposeObject(trafficRoot);
+      state.buildings = []; state.facadeTextures = []; state.windowMaterials = []; state.streetLights = []; state.cars = [];
+      const seed = (crypto.getRandomValues(new Uint32Array(1))[0] ^ Date.now()) >>> 0;
+      const rng = rngFactory(seed);
+      const gridCount = 7 + Math.floor(rng() * 3);
+      const roadWidth = range(rng, 4.4, 6.8);
+      const blockSizesX = Array.from({ length: gridCount }, () => range(rng, 12, 19));
+      const blockSizesZ = Array.from({ length: gridCount }, () => range(rng, 12, 19));
+      const totalX = blockSizesX.reduce((a,b)=>a+b,0) + roadWidth * (gridCount + 1);
+      const totalZ = blockSizesZ.reduce((a,b)=>a+b,0) + roadWidth * (gridCount + 1);
+      const extent = Math.max(totalX, totalZ);
+      state.cityBounds = extent / 2;
+
+      const groundMat = new THREE.MeshStandardMaterial({ color: state.night ? NIGHT.ground : DAY.ground, roughness: 1 });
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(extent + 70, extent + 70), groundMat);
+      ground.rotation.x = -Math.PI / 2; ground.position.y = -.12; ground.receiveShadow = true; ground.userData.kind = 'ground'; cityRoot.add(ground);
+
+      const roadMat = new THREE.MeshStandardMaterial({ color: state.night ? NIGHT.road : DAY.road, roughness: .94 });
+      let cursor = -totalX / 2;
+      state.roadsX = [];
+      for (let i = 0; i <= gridCount; i++) {
+        const roadX = cursor + roadWidth / 2;
+        state.roadsX.push(roadX);
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(roadWidth, totalZ + roadWidth), roadMat);
+        road.rotation.x = -Math.PI / 2; road.position.set(roadX, 0, 0); road.receiveShadow = true; road.userData.kind = 'road'; cityRoot.add(road);
+        if (i < gridCount) cursor += roadWidth + blockSizesX[i];
+      }
+      cursor = -totalZ / 2;
+      state.roadsZ = [];
+      for (let i = 0; i <= gridCount; i++) {
+        const roadZ = cursor + roadWidth / 2;
+        state.roadsZ.push(roadZ);
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(totalX + roadWidth, roadWidth), roadMat);
+        road.rotation.x = -Math.PI / 2; road.position.set(0, .008, roadZ); road.receiveShadow = true; road.userData.kind = 'road'; cityRoot.add(road);
+        if (i < gridCount) cursor += roadWidth + blockSizesZ[i];
+      }
+
+      const xStarts = []; cursor = -totalX / 2 + roadWidth;
+      for (const size of blockSizesX) { xStarts.push(cursor); cursor += size + roadWidth; }
+      const zStarts = []; cursor = -totalZ / 2 + roadWidth;
+      for (const size of blockSizesZ) { zStarts.push(cursor); cursor += size + roadWidth; }
+
+      const landmarkI = Math.floor(rng() * gridCount), landmarkJ = Math.floor(rng() * gridCount);
+      const landmark = choose(rng, ['plaza', 'tower', 'park']);
+      const zones = ['residential','commercial','industrial','mixed'];
+      let primaryZone = 'mixed';
+
+      for (let j = 0; j < gridCount; j++) {
+        for (let i = 0; i < gridCount; i++) {
+          const bw = blockSizesX[i], bd = blockSizesZ[j];
+          const cx = xStarts[i] + bw / 2, cz = zStarts[j] + bd / 2;
+          const zoneBias = Math.hypot(cx, cz) / extent;
+          const zone = zoneBias < .2 ? 'commercial' : zoneBias > .42 && rng() < .5 ? 'industrial' : choose(rng, zones);
+          if (i === Math.floor(gridCount/2) && j === Math.floor(gridCount/2)) primaryZone = zone;
+          const blockBase = new THREE.Mesh(new THREE.BoxGeometry(bw, .35, bd), new THREE.MeshStandardMaterial({ color: zone === 'industrial' ? 0x77766b : 0x9b9b87, roughness: 1 }));
+          blockBase.position.set(cx, .14, cz); blockBase.receiveShadow = true; cityRoot.add(blockBase);
+
+          if (i === landmarkI && j === landmarkJ && landmark === 'park') {
+            const lawn = new THREE.Mesh(new THREE.BoxGeometry(bw - 1, .24, bd - 1), new THREE.MeshStandardMaterial({ color: 0x527552, roughness: 1 }));
+            lawn.position.set(cx, .38, cz); lawn.receiveShadow = true; cityRoot.add(lawn);
+            for (let t = 0; t < 13; t++) addTree(rng, cx + range(rng, -bw*.38, bw*.38), cz + range(rng, -bd*.38, bd*.38));
+            continue;
+          }
+
+          if (i === landmarkI && j === landmarkJ && landmark === 'plaza') {
+            const plaza = new THREE.Mesh(new THREE.BoxGeometry(bw - 1, .18, bd - 1), new THREE.MeshStandardMaterial({ color: 0xc0b69a, roughness: .9 }));
+            plaza.position.set(cx, .34, cz); plaza.receiveShadow = true; cityRoot.add(plaza);
+            const basin = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(bw,bd)*.18, Math.min(bw,bd)*.2, .55, 18), new THREE.MeshStandardMaterial({ color: 0x7295a0, metalness: .2, roughness: .35 }));
+            basin.position.set(cx, .65, cz); cityRoot.add(basin);
+            for (let t = 0; t < 6; t++) { const a = t / 6 * Math.PI * 2; addTree(rng, cx + Math.cos(a)*bw*.36, cz + Math.sin(a)*bd*.36); }
+            continue;
+          }
+
+          if (i === landmarkI && j === landmarkJ && landmark === 'tower') {
+            makeBuilding(rng, cx, cz, bw * .5, bd * .5, range(rng, 54, 76), 'commercial', j * 50, true);
+            continue;
+          }
+
+          const density = range(rng, .58, .92);
+          const cols = bw > 15 && density > .7 ? 2 : 1;
+          const rows = bd > 15 && density > .67 ? 2 : 1;
+          const pad = range(rng, 1, 1.8), gap = range(rng, .9, 1.6);
+          const lotW = (bw - pad*2 - gap*(cols-1)) / cols;
+          const lotD = (bd - pad*2 - gap*(rows-1)) / rows;
+          for (let rz = 0; rz < rows; rz++) for (let rx = 0; rx < cols; rx++) {
+            if (rng() > density + .08) continue;
+            const w = lotW * range(rng, .7, .97), d = lotD * range(rng, .7, .97);
+            let h = zone === 'commercial' ? range(rng, 18, 46) : zone === 'industrial' ? range(rng, 5, 13) : range(rng, 8, 28);
+            if (Math.hypot(cx, cz) < extent * .2) h *= 1.2;
+            const x = xStarts[i] + pad + rx * (lotW + gap) + lotW / 2;
+            const z = zStarts[j] + pad + rz * (lotD + gap) + lotD / 2;
+            makeBuilding(rng, x, z, w, d, h, zone, j * 50 + i * 10);
+          }
+        }
+      }
+
+      for (let i = 0; i < gridCount; i += 2) {
+        for (let j = 0; j < gridCount; j += 2) {
+          addStreetLight(state.roadsX[i] + roadWidth*.36, state.roadsZ[j] + roadWidth*.36);
+        }
+      }
+
+      const ended = performance.now();
+      const avgUnits = Math.round(range(rng, 34, 67));
+      ui.buildings.textContent = String(state.buildings.length).padStart(3, '0');
+      ui.population.textContent = Math.round(state.buildings.length * avgUnits * 2.35).toLocaleString('en-US');
+      ui.render.innerHTML = `${Math.max(1, Math.round(ended - started))}<span class="metric-unit">ms</span>`;
+      const first = choose(rng, ['Harbor','Cobalt','Sunset','Meridian','Civic','Atlas','Palm','North']);
+      const second = choose(rng, ['Quarter','Heights','Exchange','Ward','District','Crossing','Terrace','Grid']);
+      ui.district.textContent = `${first} ${second}`;
+      ui.meta.textContent = `${primaryZone[0].toUpperCase()+primaryZone.slice(1)} grid · ${landmark} landmark · ${gridCount}×${gridCount}`;
+      state.generatedAt = performance.now();
+      if (state.traffic) createTraffic(rng);
+      showToast(`Generation ${String(seed).slice(-5)} online`);
+    }
+
+    function createTraffic(rng = rngFactory(Date.now())) {
+      disposeObject(trafficRoot); state.cars = [];
+      if (!state.traffic) return;
+      const colors = [0xc84934, 0xd4aa42, 0x427f92, 0xe0ddd1, 0x242b32];
+      const count = Math.min(34, Math.max(18, state.roadsX.length * 3));
+      for (let i = 0; i < count; i++) {
+        const horizontal = rng() > .5;
+        const mat = new THREE.MeshStandardMaterial({ color: choose(rng, colors), roughness: .5, metalness: .1 });
+        const car = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? 2.15 : 1.15, .48, horizontal ? 1.15 : 2.15), mat);
+        body.position.y = .38; body.castShadow = true;
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? 1.05 : .85, .35, horizontal ? .85 : 1.05), new THREE.MeshStandardMaterial({ color: 0x26333b, roughness: .22, metalness: .25 }));
+        cabin.position.y = .78; car.add(body, cabin);
+        const dir = rng() > .5 ? 1 : -1;
+        if (horizontal) car.position.set(range(rng, -state.cityBounds, state.cityBounds), .05, choose(rng, state.roadsZ) + dir * .95);
+        else car.position.set(choose(rng, state.roadsX) - dir * .95, .05, range(rng, -state.cityBounds, state.cityBounds));
+        car.userData = { horizontal, dir, speed: range(rng, 5.5, 11), baseSpeed: 1, stopUntil: 0, lastIntersection: -999 };
+        trafficRoot.add(car); state.cars.push(car);
+      }
+    }
+
+    function updateTraffic(dt, now) {
+      if (!state.traffic || reducedMotion) return;
+      const bound = state.cityBounds + 3;
+      state.cars.forEach(car => {
+        const d = car.userData;
+        const coord = d.horizontal ? car.position.x : car.position.z;
+        const intersections = d.horizontal ? state.roadsX : state.roadsZ;
+        const near = intersections.find(v => Math.abs(coord-v) < .45);
+        if (near !== undefined && Math.abs(near - d.lastIntersection) > 2 && Math.random() < .012) {
+          d.stopUntil = now + 400 + Math.random()*950; d.lastIntersection = near;
+        }
+        const targetSpeed = now < d.stopUntil ? 0 : 1;
+        d.baseSpeed += (targetSpeed - d.baseSpeed) * Math.min(1, dt * 5);
+        const step = d.dir * d.speed * d.baseSpeed * dt;
+        if (d.horizontal) car.position.x += step; else car.position.z += step;
+        const value = d.horizontal ? car.position.x : car.position.z;
+        if (value > bound) { if (d.horizontal) car.position.x = -bound; else car.position.z = -bound; d.lastIntersection = -999; }
+        if (value < -bound) { if (d.horizontal) car.position.x = bound; else car.position.z = bound; d.lastIntersection = -999; }
+      });
+    }
+
+    function setTheme(night) {
+      state.night = night;
+      state.targetTheme = night ? 1 : 0;
+      document.documentElement.dataset.theme = night ? 'night' : 'day';
+      ui.theme.setAttribute('aria-pressed', String(night));
+      ui.theme.classList.toggle('active', night);
+      ui.themeLabel.textContent = night ? 'Switch to day' : 'Switch to night';
+      moon.visible = night;
+      state.facadeTextures.forEach(item => {
+        const replacement = facadeTexture(item.seed, night);
+        item.texture.image = replacement.image;
+        item.texture.needsUpdate = true;
+        replacement.dispose();
+      });
+      state.windowMaterials.forEach(mat => { mat.emissiveIntensity = night ? .95 : 0; });
+      state.streetLights.forEach(mat => { mat.opacity = night ? 1 : .08; });
+    }
+
+    function updateTheme(dt) {
+      state.themeMix += (state.targetTheme - state.themeMix) * Math.min(1, dt * 2.2);
+      const t = state.themeMix;
+      sky.material.uniforms.topColor.value.copy(DAY.skyTop).lerp(NIGHT.skyTop, t);
+      sky.material.uniforms.bottomColor.value.copy(DAY.skyBottom).lerp(NIGHT.skyBottom, t);
+      scene.fog.color.copy(DAY.fog).lerp(NIGHT.fog, t);
+      hemi.color.copy(DAY.hemiSky).lerp(NIGHT.hemiSky, t);
+      hemi.groundColor.copy(DAY.hemiGround).lerp(NIGHT.hemiGround, t);
+      sun.color.copy(DAY.sun).lerp(NIGHT.sun, t);
+      sun.intensity = THREE.MathUtils.lerp(DAY.sunPower, NIGHT.sunPower, t);
+      hemi.intensity = THREE.MathUtils.lerp(DAY.hemiPower, NIGHT.hemiPower, t);
+      renderer.toneMappingExposure = THREE.MathUtils.lerp(DAY.exposure, NIGHT.exposure, t);
+      cityRoot.children.forEach(obj => {
+        if (obj.userData.kind === 'ground') obj.material.color.copy(DAY.ground).lerp(NIGHT.ground, t);
+        if (obj.userData.kind === 'road') obj.material.color.copy(DAY.road).lerp(NIGHT.road, t);
+      });
+    }
+
+    let toastTimer;
+    function showToast(message) {
+      ui.toast.textContent = message;
+      ui.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 1500);
+    }
+
+    function startEarthquake() {
+      if (performance.now() < state.quakeUntil) return;
+      state.originalCamera.copy(camera.position);
+      state.quakeUntil = performance.now() + 3000;
+      state.quakeActive = true;
+      ui.badge.classList.add('show');
+      ui.quake.classList.add('active');
+      setTimeout(() => { ui.badge.classList.remove('show'); ui.quake.classList.remove('active'); }, 3000);
+      if (reducedMotion) showToast('Earthquake logged · motion reduced');
+    }
+
+    function toggleTraffic() {
+      state.traffic = !state.traffic;
+      ui.traffic.classList.toggle('active', state.traffic);
+      ui.traffic.setAttribute('aria-pressed', String(state.traffic));
+      ui.traffic.querySelector('strong').textContent = state.traffic ? 'Disable traffic' : 'Enable traffic';
+      if (state.traffic && reducedMotion) showToast('Traffic visible · movement reduced');
+      createTraffic();
+    }
+
+    ui.regenerate.addEventListener('click', generateCity);
+    ui.theme.addEventListener('click', () => setTheme(!state.night));
+    ui.quake.addEventListener('click', startEarthquake);
+    ui.traffic.addEventListener('click', toggleTraffic);
+    addEventListener('keydown', event => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 'r') generateCity();
+      if (key === 'n') setTheme(!state.night);
+      if (key === 'e') startEarthquake();
+      if (key === 't') toggleTraffic();
+    });
+
+    addEventListener('resize', () => {
+      renderer.setSize(innerWidth, innerHeight, false);
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+    });
+
+    setTheme(state.night);
+    generateCity();
+    requestAnimationFrame(() => ui.loading.classList.add('done'));
+
+    let last = performance.now(), fpsStart = last, frames = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - last) / 1000, .05); last = now;
+      updateTheme(dt);
+      controls.update();
+
+      state.buildings.forEach((building, index) => {
+        if (building.scale.y < .999 && now >= building.userData.riseStart) {
+          const progress = Math.min(1, (now - building.userData.riseStart) / 520);
+          building.scale.y = 1 - Math.pow(1 - progress, 3);
+        }
+        if (!reducedMotion && now < state.quakeUntil) {
+          const strength = Math.min(1, (state.quakeUntil - now) / 500);
+          building.rotation.z = Math.sin(now * .013 + index) * .012 * strength;
+          building.rotation.x = Math.cos(now * .011 + index*.5) * .008 * strength;
+        } else {
+          building.rotation.z *= .82;
+          building.rotation.x *= .82;
+        }
+      });
+
+      if (!reducedMotion && now < state.quakeUntil) {
+        camera.position.copy(state.originalCamera);
+        camera.position.x += Math.sin(now * .043) * .58;
+        camera.position.y += Math.cos(now * .057) * .34;
+        camera.position.z += Math.sin(now * .051) * .52;
+      } else if (state.quakeActive) {
+        camera.position.copy(state.originalCamera);
+        state.quakeActive = false;
+      }
+      updateTraffic(dt, now);
+      renderer.render(scene, camera);
+      frames++;
+      if (now - fpsStart >= 1000) {
+        ui.fps.innerHTML = `${Math.round(frames * 1000 / (now - fpsStart))}<small>FPS</small>`;
+        frames = 0; fpsStart = now;
+      }
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

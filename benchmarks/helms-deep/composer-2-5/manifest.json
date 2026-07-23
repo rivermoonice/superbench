@@ -1,0 +1,27 @@
+{
+  "benchmark": "helms-deep",
+  "title": "Helm's Deep First-Person Exploration",
+  "model": {
+    "name": "Composer 2.5",
+    "provider": "Cursor",
+    "version": "2.5"
+  },
+  "run": {
+    "id": "2026-07-22-0001",
+    "date": "2026-07-22"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://unpkg.com/three@0.160.0/build/three.min.js"
+  ],
+  "features": [
+    "Pointer-lock first-person controls with jumping and sprinting",
+    "Collision-aware Hornburg, Deeping Wall, causeway, courtyard, ramp, culvert, and caves",
+    "Procedural wet stone, mud, timber, rain, fire, fog, and mountain bowl",
+    "ACES filmic tone mapping and dynamic torch lighting"
+  ],
+  "warnings": [
+    "Requires WebGL and network access for the Three.js CDN dependency.",
+    "Procedural geometry and textures are used; no external art assets are required."
+  ]
+}

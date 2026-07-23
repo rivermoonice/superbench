@@ -1,0 +1,23 @@
+{
+  "benchmark": "yingzao-fashi-assembly",
+  "model": {
+    "name": "Kimi K3",
+    "provider": "Moonshot AI",
+    "version": "3"
+  },
+  "run": {
+    "id": "2026-07-16-kimik3-01",
+    "date": "2026-07-16"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 3,
+    "bytes": 652438
+  },
+  "warnings": [
+    "No reference photo was supplied with the benchmark run, so a representative five-bay Tang-style timber hall after the Main Hall of Foguang Temple (857 CE) stands in; the photo-upload input was omitted.",
+    "Bracket sets (dougong) are modeled on column tops only; inter-columnar bracket sets were omitted to keep instanced draw calls low.",
+    "Hip-end fan rafters run ridge-end to gable eave as straight chords; true radial corner rafter fans were simplified."
+  ]
+}

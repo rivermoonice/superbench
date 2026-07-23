@@ -1,0 +1,21 @@
+{
+  "benchmark": "vice-city",
+  "model": {
+    "name": "opus-4-8",
+    "provider": "Anthropic",
+    "version": "4-8"
+  },
+  "run": {
+    "id": "2026-07-22-opus-4-8-vice-city",
+    "date": "2026-07-22"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 0,
+    "bytes": 0
+  },
+  "warnings": [
+    "Pending build — artifact not yet submitted."
+  ]
+}

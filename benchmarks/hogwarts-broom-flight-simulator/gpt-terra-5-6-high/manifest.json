@@ -1,0 +1,21 @@
+{
+  "benchmark": "hogwarts-broom-flight-simulator",
+  "model": {
+    "name": "GPT Terra 5.6 High",
+    "provider": "OpenAI",
+    "version": "5.6"
+  },
+  "run": {
+    "id": "2026-07-10-terra-hogwarts-rebuild",
+    "date": "2026-07-10"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"
+  ],
+  "size": {
+    "files": 2,
+    "bytes": 25479
+  },
+  "warnings": []
+}

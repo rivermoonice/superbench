@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vice City — City Generator</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stats">
+    <div>Buildings: <span id="building-count">0</span></div>
+    <div>Population: <span id="population">0</span></div>
+    <div>Render time: <span id="render-time">0</span>ms</div>
+  </div>
+  <div id="fps">FPS: --</div>
+  <canvas id="city"></canvas>
+  <div id="sidebar">
+    <h2>Vice City</h2>
+    <button id="btn-regenerate">Regenerate City</button>
+    <button id="btn-daynight">Toggle Day/Night</button>
+    <button id="btn-earthquake">Earthquake Mode</button>
+    <button id="btn-traffic">Toggle Traffic</button>
+  </div>
+  <div id="controls-legend">REGENERATE · DAY/NIGHT · EARTHQUAKE · TRAFFIC · scroll to zoom · drag to pan</div>
+  <div id="earthquake-badge" class="hidden">EARTHQUAKE</div>
+  <script src="js/city.js"></script>
+</body>
+</html>

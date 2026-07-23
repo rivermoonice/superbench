@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#020408">
+  <title>Universe Simulator</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Interactive 3D Universe Simulator"></canvas>
+
+  <div id="start-screen" class="start-screen">
+    <div class="title-block">
+      <p class="eyebrow">SOLAR SYSTEM · 8 PLANETS</p>
+      <h1>Universe Simulator</h1>
+      <p class="subtitle">Explore the solar system. Click any planet to visit it.</p>
+      <button id="enter-button" type="button">Begin exploration</button>
+      <p class="controls-copy">Orbit rotate · Scroll zoom · Click planet to focus</p>
+    </div>
+  </div>
+
+  <div id="hud" class="hud" aria-hidden="true">
+    <div class="planet-card">
+      <span class="card-kicker">FOCUSED BODY</span>
+      <strong id="planet-name">Sun</strong>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-item">
+        <span class="stat-label">DISTANCE FROM SUN</span>
+        <strong id="stat-distance">0 km</strong>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">ORBITAL PERIOD</span>
+        <strong id="stat-period">—</strong>
+      </div>
+      <div class="stat-item full-width">
+        <span class="stat-label">ABOUT</span>
+        <p id="stat-fact">The Sun contains 99.86% of the mass in our solar system.</p>
+      </div>
+    </div>
+    <div class="time-control">
+      <label for="time-warp" class="time-label">TIME WARP</label>
+      <input type="range" id="time-warp" min="0" max="3" step="0.01" value="1" class="time-slider">
+      <span id="time-display">1.0×</span>
+    </div>
+  </div>
+
+  <div class="vignette"></div>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

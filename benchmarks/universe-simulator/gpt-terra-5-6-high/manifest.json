@@ -1,0 +1,22 @@
+{
+  "benchmark": "universe-simulator",
+  "model": {
+    "name": "GPT Terra 5.6 High",
+    "provider": "OpenAI",
+    "version": "5.6"
+  },
+  "run": {
+    "id": "2026-07-10-local",
+    "date": "2026-07-10"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+  ],
+  "size": {
+    "files": 2,
+    "bytes": 23659
+  },
+  "warnings": []
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Hogwarts Broom Flight Simulator</title>
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Automated 3D broom flight around a magical castle, stadium, lake, bridge, and forest" tabindex="0"></canvas>
+
+  <aside id="hud" aria-live="polite">
+    <div><span>FPS</span><strong id="fps">0</strong></div>
+    <div><span>Route</span><strong id="route">Castle Arrival</strong></div>
+    <div><span>Speed</span><strong id="speed">1.0x</strong></div>
+    <div><span>Camera</span><strong id="camera-mode">Cinematic</strong></div>
+  </aside>
+
+  <div id="hint">Auto-flight · Space pause · arrows change route · M camera · F speed</div>
+  <div id="boot" role="status" aria-live="polite">Launching broom flight...</div>
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+  <script defer src="./js/main.js"></script>
+  <script>
+    window.addEventListener('error', function () {
+      var boot = document.getElementById('boot');
+      if (!window.__broomBooted && boot) {
+        boot.textContent = 'The 3D scene failed to start. Open this folder through a local web server so browser module loading is allowed.';
+        boot.className = 'is-error';
+      }
+    });
+    window.addEventListener('unhandledrejection', function () {
+      var boot = document.getElementById('boot');
+      if (!window.__broomBooted && boot) {
+        boot.textContent = 'The 3D scene failed to start. Open this folder through a local web server so browser module loading is allowed.';
+        boot.className = 'is-error';
+      }
+    });
+    setTimeout(function () {
+      var boot = document.getElementById('boot');
+      if (!window.__broomBooted && boot) {
+        boot.textContent = 'Still preparing the 3D scene... if this stays here, refresh the benchmark run.';
+      }
+    }, 2600);
+  </script>
+</body>
+</html>

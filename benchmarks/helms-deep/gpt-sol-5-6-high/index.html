@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101a23">
+  <title>Helm's Deep - The Hornburg</title>
+  <style>
+    :root{--ink:#dce4e5;--muted:#9eafb5;--line:rgba(213,229,229,.23);--panel:rgba(11,18,24,.88);--ember:#d78b42}
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#101820;color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+    canvas{display:block;width:100%;height:100%;outline:none}
+    button{font:inherit}
+    #loading,#intro{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 55% 30%,rgba(65,82,94,.48),transparent 42%),linear-gradient(155deg,rgba(14,23,30,.93),rgba(5,10,14,.98));transition:opacity .5s ease,visibility .5s ease}
+    #intro[hidden],#loading[hidden]{opacity:0;visibility:hidden;pointer-events:none}
+    #loading{z-index:30;color:#a9b7bc;letter-spacing:.18em;text-transform:uppercase;font-size:11px}
+    .intro-card{width:min(620px,100%);border-left:1px solid var(--line);padding:8px 0 8px clamp(22px,5vw,48px);text-align:left}
+    .eyebrow{margin:0 0 14px;color:#b9c5c8;font-size:11px;letter-spacing:.25em;text-transform:uppercase}
+    h1{margin:0;color:#edf1ef;font-family:Georgia,'Times New Roman',serif;font-size:clamp(48px,10vw,104px);font-weight:400;line-height:.93;letter-spacing:-.045em;text-shadow:0 3px 30px rgba(0,0,0,.45)}
+    .lead{max-width:470px;margin:24px 0 0;color:#b9c5c8;font-size:15px;line-height:1.7}
+    .enter{margin-top:30px;min-height:48px;padding:0 24px;border:1px solid rgba(229,239,238,.56);border-radius:0;background:rgba(213,226,224,.1);color:#eef3f1;cursor:pointer;letter-spacing:.12em;text-transform:uppercase;font-size:11px;transition:background .2s ease,transform .2s ease,border-color .2s ease}
+    .enter:hover,.enter:focus-visible{background:rgba(213,226,224,.18);border-color:#eef3f1;outline:2px solid transparent}
+    .enter:active{transform:translateY(1px)}
+    .controls{display:grid;grid-template-columns:repeat(4,max-content);gap:8px 18px;margin:28px 0 0;color:#91a2a9;font-size:11px;letter-spacing:.06em}
+    .controls b{color:#dce4e5;font-weight:700}
+    #hud{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:0;transition:opacity .3s ease}
+    #hud.active{opacity:1}
+    .crosshair{position:absolute;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%)}
+    .crosshair:before,.crosshair:after{content:"";position:absolute;background:rgba(231,239,237,.65)}
+    .crosshair:before{left:5px;top:0;width:1px;height:12px}.crosshair:after{left:0;top:5px;width:12px;height:1px}
+    .location{position:absolute;left:22px;bottom:22px;max-width:270px;padding:13px 15px;border-left:1px solid var(--line);background:linear-gradient(90deg,rgba(8,14,19,.65),transparent);text-shadow:0 1px 3px #000}
+    .location span{display:block;color:#7f929a;font-size:9px;letter-spacing:.22em;text-transform:uppercase}
+    .location strong{display:block;margin-top:5px;color:#dce4e5;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:400}
+    .hint{position:absolute;right:22px;bottom:22px;color:#8da0a7;font-size:10px;letter-spacing:.1em;text-transform:uppercase;text-shadow:0 1px 3px #000}
+    #pause{position:fixed;left:50%;top:22px;z-index:12;transform:translateX(-50%);padding:10px 15px;border:1px solid var(--line);background:var(--panel);color:#cbd5d6;font-size:10px;letter-spacing:.12em;text-transform:uppercase;opacity:0;pointer-events:none;transition:opacity .2s ease}
+    #pause.show{opacity:1}
+    #fallback{position:fixed;inset:0;z-index:40;display:none;place-items:center;padding:30px;background:#101820;color:#dce4e5;text-align:center;line-height:1.6}
+    @media(max-width:680px){.controls{grid-template-columns:repeat(2,max-content)}.intro-card{padding-left:20px}.hint{display:none}.location{left:12px;bottom:12px}}
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+    @media(prefers-color-scheme:light){:root{--ink:#dce4e5}}
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js"}}
+  </script>
+</head>
+<body>
+  <div id="loading" role="status" aria-live="polite">Raising the Hornburg</div>
+  <main id="intro" hidden aria-labelledby="title">
+    <section class="intro-card">
+      <p class="eyebrow">The eve of battle</p>
+      <h1 id="title">Helm's Deep</h1>
+      <p class="lead">Cross the rain-dark valley, climb the causeway, and walk the walls of the Hornburg before the storm breaks.</p>
+      <button class="enter" id="enter" type="button">Enter the fortress</button>
+      <div class="controls" aria-label="Controls">
+        <span><b>WASD</b> Move</span><span><b>Mouse</b> Look</span><span><b>Shift</b> Run</span><span><b>Space</b> Jump</span>
+      </div>
+    </section>
+  </main>
+  <div id="hud" aria-hidden="true">
+    <div class="crosshair"></div>
+    <div class="location"><span>Now entering</span><strong id="place">The Deeping Valley</strong></div>
+    <div class="hint">Esc releases the mouse</div>
+  </div>
+  <div id="pause">Click to continue</div>
+  <div id="fallback" role="alert">This experience needs WebGL and a modern browser. Please enable hardware acceleration and reload.</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const loading=document.querySelector('#loading');
+    const intro=document.querySelector('#intro');
+    const enter=document.querySelector('#enter');
+    const hud=document.querySelector('#hud');
+    const pause=document.querySelector('#pause');
+    const place=document.querySelector('#place');
+    const fallback=document.querySelector('#fallback');
+    let renderer;
+    try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(error){fallback.style.display='grid';throw error;}
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
+    renderer.setSize(innerWidth,innerHeight);
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=.78;
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=THREE.PCFShadowMap;
+    renderer.domElement.tabIndex=0;
+    renderer.domElement.setAttribute('aria-label',"First-person view of Helm's Deep");
+    document.body.prepend(renderer.domElement);
+
+    const scene=new THREE.Scene();
+    scene.background=new THREE.Color(0x111b25);
+    scene.fog=new THREE.FogExp2(0x1a2c3b,.009);
+    const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,500);
+    camera.rotation.order='YXZ';
+    const clock=new THREE.Clock();
+    const world=new THREE.Group();scene.add(world);
+    const colliders=[];
+    const flickers=[];
+    const tempV=new THREE.Vector3();
+
+    function noiseTexture(base,spots,scale=3,rough=true){
+      const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+      x.fillStyle=base;x.fillRect(0,0,256,256);
+      for(let i=0;i<9000;i++){
+        const a=Math.random()*.22;x.fillStyle=`rgba(${spots[0]},${spots[1]},${spots[2]},${a})`;
+        const s=Math.random()*2.2;x.fillRect(Math.random()*256,Math.random()*256,s,s);
+      }
+      if(rough){for(let i=0;i<180;i++){x.strokeStyle=`rgba(8,13,16,${Math.random()*.16})`;x.lineWidth=Math.random()*2;x.beginPath();x.moveTo(Math.random()*256,Math.random()*256);x.lineTo(Math.random()*256,Math.random()*256);x.stroke();}}
+      const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(scale,scale);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+    }
+    const stoneTex=noiseTexture('#3c4548',[170,184,181],4);
+    const darkStoneTex=noiseTexture('#262e31',[130,143,141],3);
+    const mudTex=noiseTexture('#28302d',[112,104,87],14);
+    const woodTex=noiseTexture('#44352b',[151,119,80],5);
+    const stone=new THREE.MeshStandardMaterial({map:stoneTex,color:0x8a9493,roughness:.79,metalness:.08});
+    const darkStone=new THREE.MeshStandardMaterial({map:darkStoneTex,color:0x687273,roughness:.88});
+    const wetStone=new THREE.MeshStandardMaterial({map:stoneTex,color:0x697576,roughness:.46,metalness:.15});
+    const wood=new THREE.MeshStandardMaterial({map:woodTex,color:0x594333,roughness:.82});
+    const iron=new THREE.MeshStandardMaterial({color:0x24282a,roughness:.38,metalness:.72});
+    const mud=new THREE.MeshStandardMaterial({map:mudTex,color:0x53605b,roughness:.7,metalness:.05});
+    const caveMat=new THREE.MeshStandardMaterial({color:0x151b1d,roughness:1,side:THREE.DoubleSide});
+
+    scene.add(new THREE.HemisphereLight(0x8aa3bc,0x1a1714,1.0));
+    const moon=new THREE.DirectionalLight(0xaec6d9,1.55);moon.position.set(-70,110,65);moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);moon.shadow.camera.left=-125;moon.shadow.camera.right=125;moon.shadow.camera.top=120;moon.shadow.camera.bottom=-120;moon.shadow.camera.far=280;scene.add(moon);
+    const blueFill=new THREE.DirectionalLight(0x4a7290,.6);blueFill.position.set(80,25,80);scene.add(blueFill);
+
+    function mesh(geometry,material,x=0,y=0,z=0,cast=true,receive=true){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=receive;world.add(m);return m;}
+    function box(x,y,z,w,h,d,material=stone,collision=true,rotY=0){const m=mesh(new THREE.BoxGeometry(w,h,d),material,x,y,z);m.rotation.y=rotY;if(collision)colliders.push({x,z,hx:w/2,hz:d/2,rot:rotY,minY:y-h/2,maxY:y+h/2});return m;}
+    function cylinder(x,y,z,r,h,material=stone,sides=12){const m=mesh(new THREE.CylinderGeometry(r,r*1.08,h,sides),material,x,y,z);colliders.push({x,z,r,minY:y-h/2,maxY:y+h/2});return m;}
+    function merlonLine(x,z,length,axis='x',y=15,rotation=0){
+      const count=Math.floor(length/3.15);for(let i=0;i<=count;i++){const off=-length/2+i*(length/count);const mx=axis==='x'?x+off*Math.cos(rotation):x+off*Math.sin(rotation);const mz=axis==='x'?z-off*Math.sin(rotation):z+off*Math.cos(rotation);const b=box(mx,y,mz,1.75,2.1,1.6,stone,false,rotation);b.geometry.translate(0,0,0);}
+    }
+    function torch(x,y,z){
+      const holder=mesh(new THREE.CylinderGeometry(.07,.1,1.2,6),iron,x,y-.45,z);holder.rotation.z=Math.PI/2;
+      const flame=mesh(new THREE.SphereGeometry(.16,7,5),new THREE.MeshBasicMaterial({color:0xffb45c}),x,y,z,false,false);flame.scale.set(.75,1.8,.75);
+      const light=new THREE.PointLight(0xff9c45,6.5,16,2);light.position.set(x,y,z);scene.add(light);flickers.push({light,flame,seed:Math.random()*10});
+    }
+    function brazier(x,y,z){
+      const bowl=mesh(new THREE.CylinderGeometry(.65,.45,.35,10,1,true),iron,x,y,z);const flame=mesh(new THREE.SphereGeometry(.35,8,6),new THREE.MeshBasicMaterial({color:0xffa34c}),x,y+.38,z,false,false);flame.scale.y=1.7;
+      const light=new THREE.PointLight(0xff8e3d,8,24,2);light.position.set(x,y+1,z);scene.add(light);flickers.push({light,flame,seed:Math.random()*10});
+    }
+
+    function terrainHeight(x,z){
+      let h=-.35+Math.sin(x*.055)*.28+Math.sin(z*.07)*.2;
+      const cause=(z<=52&&z>=-18&&x>-38.5&&x<-25.5);
+      if(cause)h=Math.max(h,.2+(52-z)/70*8.3);
+      if(z<-17&&z>-66&&x>-50&&x<22)h=Math.max(h,8.45);
+      if(z<-65&&z>-80&&x>-45&&x<8)h=Math.max(h,8.45+(Math.abs(x+18)*.02));
+      if(x>12&&x<24&&z>-24&&z<-13)h=Math.max(h,8.45+(x-12)/12*4);
+      if(x>23&&x<82&&z>-27&&z<-12)h=Math.max(h,12.45);
+      return h;
+    }
+    const groundGeo=new THREE.PlaneGeometry(270,260,110,110);groundGeo.rotateX(-Math.PI/2);const pos=groundGeo.attributes.position;
+    for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);let y=terrainHeight(x,z);const edge=Math.max(0,(Math.abs(x)-92)/25)+Math.max(0,(-z-92)/35);y+=edge*edge*18;pos.setY(i,y);}groundGeo.computeVertexNormals();mesh(groundGeo,mud,0,0,10,false,true);
+
+    // The natural bowl: layered, faceted mountain walls.
+    const mountainMat=new THREE.MeshStandardMaterial({map:darkStoneTex,color:0x465158,roughness:1,flatShading:true});
+    function mountain(x,z,sx,sy,sz,rot=0){const g=new THREE.ConeGeometry(1,1,7,4);const m=mesh(g,mountainMat,x,sy*.46,z);m.scale.set(sx,sy,sz);m.rotation.y=rot;return m;}
+    for(let i=0;i<15;i++){const z=75-i*12;mountain(-112-Math.sin(i)*8,z,25+Math.random()*12,45+Math.random()*30,20,Math.random());mountain(115+Math.cos(i)*7,z-4,27+Math.random()*10,48+Math.random()*35,22,Math.random());}
+    for(let i=0;i<13;i++){mountain(-92+i*15,-106-Math.sin(i*.8)*12,26+Math.random()*12,56+Math.random()*30,25,Math.random());}
+    // Distant ridges add silhouette depth.
+    const farMat=new THREE.MeshStandardMaterial({color:0x27343d,roughness:1,flatShading:true});
+    for(let i=0;i<11;i++){const height=55+Math.random()*35;const m=mesh(new THREE.ConeGeometry(1,1,6),farMat,-125+i*25,height*.42,-145);m.scale.set(31,height,26);m.rotation.y=Math.random();}
+
+    // Deeping Wall, slightly curved across the chasm.
+    const wallSegments=[];
+    for(let i=0;i<11;i++){
+      const x=-12+i*8.2;const curve=Math.pow(i/10,2)*8;const z=-17-curve;const nextCurve=Math.pow((i+1)/10,2)*8;const angle=-Math.atan2(nextCurve-curve,8.2);
+      const seg=box(x,6.1,z,8.55,12.2,4.2,wetStone,true,angle);wallSegments.push(seg);merlonLine(x,z,8.3,'x',13.25,angle);
+      if(i%2===0)box(x,10.6,z+2.45,7.2,2.8,1.45,wood,false,angle);
+    }
+    // Parapet walk and rear curb.
+    for(let i=0;i<11;i++){const x=-12+i*8.2,curve=Math.pow(i/10,2)*8,z=-17-curve;box(x,12.15,z+1.4,8.4,.55,3.1,darkStone,false);}
+    // Culvert and stream at the base, framed by stone blocks.
+    const culvertX=30,culvertZ=-19.3;
+    box(culvertX-3.2,2.2,culvertZ,3.4,4.4,4.6,wetStone,true);box(culvertX+3.2,2.2,culvertZ,3.4,4.4,4.6,wetStone,true);box(culvertX,4.5,culvertZ,3.1,1.6,4.6,wetStone,true);
+    const waterMat=new THREE.MeshPhysicalMaterial({color:0x304c58,roughness:.18,metalness:.2,transparent:true,opacity:.72});
+    const stream=mesh(new THREE.PlaneGeometry(4,76),waterMat,culvertX,.05,18,false,true);stream.rotation.x=-Math.PI/2;
+    for(let i=0;i<5;i++){const bar=mesh(new THREE.CylinderGeometry(.08,.08,3.2,6),iron,culvertX-1.2+i*.6,2.2,culvertZ-.2);}
+    // Ladders against the outer wall.
+    function ladder(x,z,rotation){const g=new THREE.Group();for(const ox of [-.65,.65]){const r=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,10,6),wood);r.position.x=ox;g.add(r);}for(let y=-4.3;y<4.5;y+=1){const rung=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.4,6),wood);rung.rotation.z=Math.PI/2;rung.position.y=y;g.add(rung);}g.position.set(x,5.2,z);g.rotation.set(-.18,rotation,.03);world.add(g);}
+    ladder(49,-10.5,.05);ladder(68,-16,.02);
+
+    // Hornburg outer keep and gatehouse.
+    box(-50,8.5,-37,8,17,44,darkStone,true);box(-20,8.5,-45,10,17,35,darkStone,true);
+    cylinder(-48,11.5,-17,7.8,23,wetStone,14);cylinder(-19,11,-18,7.2,22,wetStone,14);
+    merlonLine(-34,-15.5,20,'x',18.7,0);
+    // Gate opening and iron-bound doors, placed open to either side.
+    box(-44.8,9,-15.5,8,7,.55,wood,false,.32);box(-23.2,9,-15.5,8,7,.55,wood,false,-.32);
+    for(let i=0;i<4;i++){box(-44.8+i*.45,9,-15.25,.08,7.2,.14,iron,false,.32);box(-23.2-i*.45,9,-15.25,.08,7.2,.14,iron,false,-.32);}
+    // Causeway approach, retaining walls and cobbled crown.
+    const cause=box(-32,4.35,17,12.3,1.2,70,wetStone,false);cause.rotation.x=Math.atan2(8.1,70);
+    const leftRet=box(-39.2,3.3,17,1.8,6,70,darkStone,true);leftRet.rotation.x=Math.atan2(7.2,70);
+    const rightRet=box(-24.8,3.3,17,1.8,6,70,darkStone,true);rightRet.rotation.x=Math.atan2(7.2,70);
+    for(let z=45;z>-9;z-=10){torch(-39.3,terrainHeight(-32,z)+3,z);torch(-24.7,terrainHeight(-32,z)+3,z);}
+    // Inner ramp into courtyard.
+    const ramp=box(-31,8.05,-25,13,1.2,18,wetStone,false);ramp.rotation.x=-.07;
+
+    // Courtyard stone floor, hoardings, crates, armory racks and scaffolding.
+    box(-15,8.15,-44,64,.5,46,wetStone,false);
+    box(-44,17,-47,3,17,25,stone,true);box(7,15,-49,3,13,25,stone,true);
+    for(let i=0;i<4;i++){box(-42,13+i*2.2,-47,2.2,.28,20,wood,false);box(5,12+i*2.1,-49,2.2,.28,20,wood,false);}
+    function crate(x,z,s=1){box(x,9+s*.5,z,s*1.6,s,s*1.45,wood,true);for(const dy of [-.36,.36])box(x,9+s*.5+dy*s,z,s*1.68,.08,s*1.52,iron,false);}
+    crate(-8,-36,1.5);crate(-5.5,-35,1);crate(-10,-38,.9);crate(-31,-52,1.3);crate(0,-57,1.1);
+    function scaffold(x,z){for(const ox of [-3,3])for(const oz of [-1.2,1.2])box(x+ox,12,z+oz,.22,7,.22,wood,false);box(x,13.8,z,7,.3,3,wood,false);box(x,10.8,z,7,.3,3,wood,false);for(let i=-2;i<=2;i++)box(x+i*1.4,11.8,z,1.1,.14,2.8,wood,false);}
+    scaffold(-8,-59);scaffold(-35,-36);
+    // Weapon racks with spears.
+    for(let r=0;r<2;r++){const z=-42-r*8;box(0,9.7,z,5,.25,.7,wood,false);for(let i=0;i<6;i++){const spear=mesh(new THREE.CylinderGeometry(.035,.035,3.7,5),wood,-2.1+i*.82,11.5,z);const tip=mesh(new THREE.ConeGeometry(.12,.45,4),iron,-2.1+i*.82,13.55,z);}}
+
+    // Great hall and central stronghold at the rear.
+    box(-24,17,-66,35,17,18,darkStone,true);
+    const hallRoof=mesh(new THREE.ConeGeometry(20,10,4),new THREE.MeshStandardMaterial({color:0x20282d,roughness:.62,metalness:.28}),-24,30,-66);hallRoof.rotation.y=Math.PI/4;hallRoof.scale.z=.55;
+    cylinder(-43,20,-66,6.2,23,wetStone,14);cylinder(-5,18,-65,5.3,20,wetStone,14);
+    merlonLine(-24,-56.2,28,'x',26.5,0);
+    // Tall rear tower and beacon roof.
+    cylinder(-38,28,-77,8.2,38,darkStone,14);const towerRoof=mesh(new THREE.ConeGeometry(9.4,11,14),new THREE.MeshStandardMaterial({color:0x1e272d,roughness:.52,metalness:.2}),-38,52.2,-77);
+    merlonLine(-38,-69,11,'x',47,0);
+    // Wooden hoardings around the upper keep.
+    for(let x=-43;x<-8;x+=4.5){box(x,25.6,-55.2,3.4,3.4,2.1,wood,false);box(x,23.8,-54.4,.22,5.5,.22,wood,false);}
+    // Glittering Caves entrance behind courtyard.
+    const caveX=9,caveZ=-73;
+    mesh(new THREE.TorusGeometry(6.2,1.7,10,28,Math.PI),darkStone,caveX,9.4,caveZ);
+    mesh(new THREE.CircleGeometry(5.2,28),caveMat,caveX,12.5,caveZ+.08,false,false);
+    box(caveX,9.7,caveZ-.3,11.5,2.4,2,darkStone,true);torch(caveX-4,13,caveZ+1);torch(caveX+4,13,caveZ+1);
+    // Courtyard braziers.
+    brazier(-18,9.2,-38);brazier(-35,9.2,-58);brazier(1,9.2,-55);
+
+    // Spent arrows and post-battle debris.
+    for(let i=0;i<45;i++){
+      const x=-40+Math.random()*48,z=-62+Math.random()*38,y=terrainHeight(x,z)+.12;
+      const shaft=mesh(new THREE.CylinderGeometry(.018,.018,.85,4),wood,x,y,z,false,true);shaft.rotation.z=Math.PI/2;shaft.rotation.y=Math.random()*Math.PI;
+    }
+    for(let i=0;i<22;i++){const x=-10+Math.random()*88,z=-7+Math.random()*65;const rock=mesh(new THREE.DodecahedronGeometry(.25+Math.random()*.5,0),darkStone,x,terrainHeight(x,z)+.25,z);rock.scale.y=.5;}
+
+    // Distant campfires in the valley.
+    for(const [x,z] of [[-55,88],[35,104],[72,73],[-76,121],[8,128]]){
+      const fire=mesh(new THREE.SphereGeometry(.45,6,5),new THREE.MeshBasicMaterial({color:0xd87532}),x,.8,z,false,false);fire.scale.y=.55;
+      const glow=new THREE.PointLight(0xff7733,1.7,12,2);glow.position.set(x,1,z);scene.add(glow);flickers.push({light:glow,flame:fire,seed:Math.random()*10});
+    }
+
+    // Rain streaks, omitted when reduced motion is requested.
+    let rain=null;
+    if(!reducedMotion){
+      const count=950,verts=new Float32Array(count*6);
+      for(let i=0;i<count;i++){const x=(Math.random()-.5)*230,y=Math.random()*70,z=(Math.random()-.5)*220;verts[i*6]=x;verts[i*6+1]=y;verts[i*6+2]=z;verts[i*6+3]=x-.18;verts[i*6+4]=y-1.45;verts[i*6+5]=z+.15;}
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(verts,3));
+      rain=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0x9cb6c6,transparent:true,opacity:.27,depthWrite:false}));scene.add(rain);
+    }
+
+    // Player and pointer-lock controls.
+    const player={position:new THREE.Vector3(-4,terrainHeight(-4,82)+1.72,82),velocity:new THREE.Vector3(),yaw:0,pitch:-.03,onGround:false};
+    camera.position.copy(player.position);camera.rotation.set(player.pitch,player.yaw,0);
+    const keys={};let locked=false;
+    function requestLock(){renderer.domElement.requestPointerLock?.();}
+    enter.addEventListener('click',requestLock);
+    pause.addEventListener('click',requestLock);
+    renderer.domElement.addEventListener('click',()=>{if(!locked&&intro.hidden)requestLock();});
+    document.addEventListener('pointerlockchange',()=>{
+      locked=document.pointerLockElement===renderer.domElement;
+      intro.hidden=true;hud.classList.toggle('active',locked);pause.classList.toggle('show',!locked);if(locked)renderer.domElement.focus();
+    });
+    document.addEventListener('mousemove',event=>{if(!locked)return;player.yaw-=event.movementX*.0021;player.pitch-=event.movementY*.0021;player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch));});
+    addEventListener('keydown',event=>{keys[event.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code))event.preventDefault();if(event.code==='Enter'&&!locked&&intro.hidden)requestLock();});
+    addEventListener('keyup',event=>{keys[event.code]=false;});
+    addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+    function collides(x,z){
+      const radius=.48;
+      if(Math.abs(x)>103||z>142||z<-100)return true;
+      for(const c of colliders){
+        const feet=player.position.y-1.68;
+        if(feet>c.maxY-.12||player.position.y<c.minY+.1)continue;
+        if(c.r){if(Math.hypot(x-c.x,z-c.z)<c.r+radius)return true;continue;}
+        const dx=x-c.x,dz=z-c.z,co=Math.cos(-c.rot),si=Math.sin(-c.rot);const lx=dx*co-dz*si,lz=dx*si+dz*co;
+        if(Math.abs(lx)<c.hx+radius&&Math.abs(lz)<c.hz+radius)return true;
+      }
+      return false;
+    }
+    function updatePlayer(dt){
+      const move=new THREE.Vector3();
+      if(keys.KeyW||keys.ArrowUp)move.z-=1;if(keys.KeyS||keys.ArrowDown)move.z+=1;if(keys.KeyA||keys.ArrowLeft)move.x-=1;if(keys.KeyD||keys.ArrowRight)move.x+=1;
+      if(move.lengthSq())move.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),player.yaw);
+      const speed=(keys.ShiftLeft||keys.ShiftRight)?10.5:6.2;player.velocity.x=THREE.MathUtils.damp(player.velocity.x,move.x*speed,locked?11:17,dt);player.velocity.z=THREE.MathUtils.damp(player.velocity.z,move.z*speed,locked?11:17,dt);
+      if(locked&&keys.Space&&player.onGround){player.velocity.y=7.1;player.onGround=false;keys.Space=false;}
+      player.velocity.y-=18*dt;
+      const nx=player.position.x+player.velocity.x*dt;if(!collides(nx,player.position.z))player.position.x=nx;else player.velocity.x=0;
+      const nz=player.position.z+player.velocity.z*dt;if(!collides(player.position.x,nz))player.position.z=nz;else player.velocity.z=0;
+      const floor=terrainHeight(player.position.x,player.position.z)+1.72;player.position.y+=player.velocity.y*dt;
+      if(player.position.y<=floor){player.position.y=floor;player.velocity.y=0;player.onGround=true;}else player.onGround=false;
+      camera.position.copy(player.position);camera.rotation.set(player.pitch,player.yaw,0);
+    }
+    const zones=[
+      {name:'The Glittering Caves',test:(x,z)=>z<-67&&x>-1},
+      {name:'The Great Hall',test:(x,z)=>z<-55&&x<-3},
+      {name:'The Hornburg Courtyard',test:(x,z)=>z<-25&&z>-66&&x<22},
+      {name:'The Deeping Wall',test:(x,z)=>x>12&&z<-8&&z>-32},
+      {name:'The Deeping Culvert',test:(x,z)=>Math.hypot(x-30,z+19)<12},
+      {name:'The Causeway',test:(x,z)=>x>-43&&x<-21&&z<55&&z>-18},
+      {name:'The Deeping Valley',test:()=>true}
+    ];
+    let lastZone='';
+    function updateZone(){const found=zones.find(z=>z.test(player.position.x,player.position.z)).name;if(found!==lastZone){place.textContent=found;lastZone=found;}}
+
+    function animate(){
+      const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;updatePlayer(dt);updateZone();
+      if(rain){rain.position.y-=dt*24;rain.position.x-=dt*2.4;if(rain.position.y<-70)rain.position.y=0;if(rain.position.x<-20)rain.position.x=0;}
+      if(!reducedMotion)for(const f of flickers){const pulse=.86+Math.sin(t*9+f.seed)*.11+Math.sin(t*17+f.seed*2)*.06;f.light.intensity*=.97;f.light.intensity+=((f.light.distance>20?7:1.8)*pulse)*.03;f.flame.scale.y=1.45+pulse*.3;}
+      renderer.render(scene,camera);
+    }
+    renderer.setAnimationLoop(animate);
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));});
+    addEventListener('contextmenu',event=>event.preventDefault());
+    setTimeout(()=>{loading.hidden=true;intro.hidden=false;enter.focus();},350);
+  </script>
+</body>
+</html>

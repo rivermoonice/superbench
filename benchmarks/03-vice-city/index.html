@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vice City — Open World City Generator</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0a0a1a;
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+
+        #canvas-wrapper {
+            flex: 1;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #sidebar {
+            width: 220px;
+            background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border-left: 1px solid #333;
+        }
+
+        #sidebar h1 {
+            font-size: 18px;
+            color: #ffd700;
+            text-align: center;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+        }
+
+        .control-btn {
+            padding: 14px 16px;
+            border: 2px solid;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .btn-regenerate {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-color: #667eea;
+            color: white;
+        }
+
+        .btn-day-night {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            border-color: #f093fb;
+            color: white;
+        }
+
+        .btn-earthquake {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            border-color: #fa709a;
+            color: #333;
+        }
+
+        .btn-traffic {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            border-color: #4facfe;
+            color: white;
+        }
+
+        .btn-traffic.active {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            border-color: #43e97b;
+        }
+
+        #stats {
+            margin-top: auto;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        #stats h2 {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            font-size: 13px;
+        }
+
+        .stat-label { color: #aaa; }
+        .stat-value { color: #4facfe; font-weight: bold; }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            right: 240px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 14px;
+            z-index: 10;
+        }
+
+        #legend {
+            position: absolute;
+            bottom: 20px;
+            right: 240px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #aaa;
+        }
+
+        #legend span { margin-right: 15px; }
+        .key { color: #ffd700; }
+
+        #earthquake-badge {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #e74c3c;
+            color: white;
+            padding: 20px 40px;
+            font-size: 32px;
+            font-weight: bold;
+            border-radius: 10px;
+            display: none;
+            z-index: 100;
+            animation: shake 0.5s infinite;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(-50%, -50%) rotate(-2deg); }
+            50% { transform: translate(-50%, -50%) rotate(2deg); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * { animation: none !important; transition: none !important; }
+            .control-btn:hover { transform: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="canvas-wrapper">
+            <canvas id="city"></canvas>
+            <div id="hud">FPS: <span id="fps">60</span></div>
+            <div id="legend">
+                <span><span class="key">REGENERATE</span></span>
+                <span><span class="key">DAY/NIGHT</span></span>
+                <span><span class="key">EARTHQUAKE</span></span>
+                <span><span class="key">TRAFFIC</span></span>
+                <span><span class="key">scroll</span> zoom</span>
+                <span><span class="key">drag</span> pan</span>
+            </div>
+            <div id="earthquake-badge">EARTHQUAKE!</div>
+        </div>
+
+        <div id="sidebar">
+            <h1>Vice City</h1>
+
+            <button class="control-btn btn-regenerate" id="btn-regenerate">
+                Regenerate City
+            </button>
+
+            <button class="control-btn btn-day-night" id="btn-day-night">
+                Toggle Day/Night
+            </button>
+
+            <button class="control-btn btn-earthquake" id="btn-earthquake">
+                Earthquake Mode
+            </button>
+
+            <button class="control-btn btn-traffic" id="btn-traffic">
+                Toggle Traffic
+            </button>
+
+            <div id="stats">
+                <h2>City Stats</h2>
+                <div class="stat-row">
+                    <span class="stat-label">Buildings</span>
+                    <span class="stat-value" id="stat-buildings">0</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Population</span>
+                    <span class="stat-value" id="stat-population">0</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Render Time</span>
+                    <span class="stat-value" id="stat-render-time">0ms</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Time of Day</span>
+                    <span class="stat-value" id="stat-time">Day</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // VICE CITY — OPEN WORLD CITY GENERATOR
+        // ============================================
+
+        const canvas = document.getElementById('city');
+        const ctx = canvas.getContext('2d');
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // State
+        let isNight = false;
+        let trafficEnabled = false;
+        let earthquakeActive = false;
+        let buildings = [];
+        let vehicles = [];
+        let camera = { x: 0, y: 0, zoom: 1 };
+        let isDragging = false;
+        let lastMouse = { x: 0, y: 0 };
+
+        // City parameters
+        const GRID_SIZE = 60;
+        const BLOCK_SIZE = 100;
+        const STREET_WIDTH = 40;
+
+        // Colors
+        const dayPalette = {
+            sky: '#87CEEB',
+            skyGradient: '#f0e68c',
+            building: ['#708090', '#778899', '#696969', '#5f6b7a', '#4a5568'],
+            window: '#ffd700',
+            windowOff: '#2d3748',
+            street: '#3d3d3d',
+            sidewalk: '#a0a0a0',
+            grass: '#228b22',
+            water: '#1e90ff'
+        };
+
+        const nightPalette = {
+            sky: '#0a0a2e',
+            skyGradient: '#1a1a3e',
+            building: ['#2d3748', '#1a202c', '#171923', '#2d3748', '#1e293b'],
+            window: '#ffd700',
+            windowOff: '#1a1a2e',
+            street: '#1a1a1a',
+            sidewalk: '#2d2d2d',
+            grass: '#1a472a',
+            water: '#0a0a3e'
+        };
+
+        // Seeded random for reproducibility
+        function seededRandom(seed) {
+            const x = Math.sin(seed++) * 10000;
+            return x - Math.floor(x);
+        }
+
+        let seed = Date.now();
+
+        function random() {
+            seed++;
+            return seededRandom(seed);
+        }
+
+        function randomInt(min, max) {
+            return Math.floor(random() * (max - min + 1)) + min;
+        }
+
+        // Building class
+        class Building {
+            constructor(x, y, width, depth, height, type) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.depth = depth;
+                this.height = height;
+                this.type = type; // residential, commercial, industrial, landmark
+                this.colorIndex = randomInt(0, 4);
+                this.windows = this.generateWindows();
+                this.roofType = randomInt(0, 3);
+                this.rooftop = Math.random() > 0.7 ? 'antenna' : Math.random() > 0.5 ? 'helipad' : null;
+                this.staggerOffset = 0;
+            }
+
+            generateWindows() {
+                const windows = [];
+                const floors = Math.floor(this.height / 15);
+                const windowsPerFloor = Math.floor(this.width / 12);
+
+                for (let f = 0; f < floors; f++) {
+                    for (let w = 0; w < windowsPerFloor; w++) {
+                        if (random() > 0.2) {
+                            windows.push({
+                                x: 6 + w * 12,
+                                y: 8 + f * 15,
+                                lit: random() > 0.4,
+                                floor: f
+                            });
+                        }
+                    }
+                }
+                return windows;
+            }
+
+            draw(isNight, palette, offsetX, offsetY, zoom) {
+                const px = (this.x - offsetX) * zoom;
+                const py = (this.y - offsetY) * zoom;
+                const pw = this.width * zoom;
+                const ph = this.depth * zoom;
+                const buildingH = this.height * zoom * (1 + this.staggerOffset);
+
+                // Building shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.fillRect(px + 5, py + 5, pw, ph);
+
+                // Building body
+                ctx.fillStyle = palette.building[this.colorIndex];
+                ctx.fillRect(px, py, pw, ph);
+
+                // Building edge highlight
+                ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                ctx.fillRect(px, py, 3, buildingH);
+                ctx.fillRect(px, py, pw, 3);
+
+                // Windows
+                this.windows.forEach(w => {
+                    ctx.fillStyle = w.lit ? palette.window : palette.windowOff;
+                    ctx.fillRect(px + w.x * zoom, py + w.y * zoom, 6 * zoom, 8 * zoom);
+                });
+
+                // Roof
+                switch (this.roofType) {
+                    case 0: // Flat
+                        ctx.fillStyle = '#444';
+                        ctx.fillRect(px, py - 5 * zoom, pw, 5 * zoom);
+                        break;
+                    case 1: // Peaked
+                        ctx.fillStyle = '#555';
+                        ctx.beginPath();
+                        ctx.moveTo(px, py);
+                        ctx.lineTo(px + pw / 2, py - 15 * zoom);
+                        ctx.lineTo(px + pw, py);
+                        ctx.fill();
+                        break;
+                    case 2: // Stepped
+                        ctx.fillStyle = '#4a4a4a';
+                        ctx.fillRect(px + 5, py - 10 * zoom, pw - 10, 10 * zoom);
+                        break;
+                }
+
+                // Rooftop features
+                if (this.rooftop === 'antenna') {
+                    ctx.strokeStyle = '#666';
+                    ctx.lineWidth = 2 * zoom;
+                    ctx.beginPath();
+                    ctx.moveTo(px + pw / 2, py);
+                    ctx.lineTo(px + pw / 2, py - 30 * zoom);
+                    ctx.stroke();
+
+                    // Blinking light
+                    if (isNight && Math.sin(Date.now() / 500) > 0) {
+                        ctx.fillStyle = '#ff0000';
+                        ctx.beginPath();
+                        ctx.arc(px + pw / 2, py - 30 * zoom, 3 * zoom, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                } else if (this.rooftop === 'helipad') {
+                    ctx.fillStyle = '#333';
+                    ctx.beginPath();
+                    ctx.ellipse(px + pw / 2, py - 5, pw * 0.4, pw * 0.2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffd700';
+                    ctx.lineWidth = 2 * zoom;
+                    ctx.beginPath();
+                    ctx.moveTo(px + pw / 2 - 10, py - 5);
+                    ctx.lineTo(px + pw / 2 + 10, py - 5);
+                    ctx.moveTo(px + pw / 2, py - 15);
+                    ctx.lineTo(px + pw / 2, py + 5);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        // Vehicle class
+        class Vehicle {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = random() * canvas.width * 2 - canvas.width / 2;
+                this.y = random() > 0.5 ? STREET_WIDTH / 2 + 10 : canvas.height - STREET_WIDTH / 2 - 10;
+                this.speed = 2 + random() * 3;
+                this.direction = random() > 0.5 ? 1 : -1;
+                this.color = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#1abc9c'][randomInt(0, 5)];
+                this.width = 30 + random() * 20;
+                this.height = 15 + random() * 10;
+            }
+
+            update() {
+                this.x += this.speed * this.direction;
+                if (this.x > canvas.width * 2 || this.x < -canvas.width) {
+                    this.reset();
+                }
+            }
+
+            draw(offsetX, offsetY, zoom, isNight) {
+                const px = (this.x - offsetX) * zoom;
+                const py = (this.y - offsetY) * zoom;
+
+                ctx.save();
+                ctx.translate(px, py);
+                ctx.scale(this.direction, 1);
+
+                // Car body
+                ctx.fillStyle = this.color;
+                ctx.fillRect(-this.width / 2, -this.height / 2, this.width, this.height);
+
+                // Windows
+                ctx.fillStyle = isNight ? 'rgba(100,150,200,0.8)' : 'rgba(200,220,255,0.6)';
+                ctx.fillRect(-this.width / 4, -this.height / 2 + 2, this.width / 2, this.height / 2);
+
+                // Wheels
+                ctx.fillStyle = '#222';
+                ctx.beginPath();
+                ctx.arc(-this.width / 3, this.height / 2, 4, 0, Math.PI * 2);
+                ctx.arc(this.width / 3, this.height / 2, 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Headlights (if night)
+                if (isNight) {
+                    ctx.fillStyle = '#ffffaa';
+                    ctx.fillRect(this.width / 2 - 2, -3, 4, 6);
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // Generate city
+        function generateCity() {
+            const startTime = performance.now();
+            seed = Date.now();
+            buildings = [];
+
+            const gridCols = 8;
+            const gridRows = 6;
+
+            // Generate blocks
+            for (let row = 0; row < gridRows; row++) {
+                for (let col = 0; col < gridCols; col++) {
+                    const blockX = col * (BLOCK_SIZE + STREET_WIDTH) + STREET_WIDTH / 2;
+                    const blockY = row * (BLOCK_SIZE + STREET_WIDTH) + STREET_WIDTH / 2;
+
+                    // Determine block type based on position
+                    let type = 'residential';
+                    if (col === 3 && row === 2) {
+                        type = 'landmark'; // Central plaza
+                    } else if (col >= 5) {
+                        type = 'commercial';
+                    } else if (row >= 4) {
+                        type = 'industrial';
+                    }
+
+                    // Place buildings in block
+                    const buildingCount = type === 'landmark' ? 1 : randomInt(2, 4);
+                    const positions = [];
+
+                    if (type === 'landmark') {
+                        // Tower in center
+                        const tower = new Building(
+                            blockX - 40,
+                            blockY - 40,
+                            80,
+                            80,
+                            150 + random() * 100,
+                            'landmark'
+                        );
+                        buildings.push(tower);
+                    } else {
+                        for (let b = 0; b < buildingCount; b++) {
+                            let bx, by, bw, bd;
+                            let attempts = 0;
+
+                            do {
+                                bw = 30 + random() * 50;
+                                bd = 30 + random() * 50;
+                                bx = blockX + random() * (BLOCK_SIZE - bw);
+                                by = blockY + random() * (BLOCK_SIZE - bd);
+                                attempts++;
+                            } while (attempts < 10 && positions.some(p =>
+                                Math.abs(p.x - bx) < 30 && Math.abs(p.y - by) < 30
+                            ));
+
+                            positions.push({ x: bx, y: by });
+
+                            const heightMult = type === 'commercial' ? 1.5 : type === 'industrial' ? 0.7 : 1;
+                            const baseHeight = type === 'residential' ? 40 : type === 'commercial' ? 60 : 30;
+
+                            const building = new Building(
+                                bx, by, bw, bd,
+                                baseHeight + random() * 50 * heightMult,
+                                type
+                            );
+                            buildings.push(building);
+                        }
+                    }
+                }
+            }
+
+            // Add landmark: plaza with fountain
+            buildings.push({ isPlaza: true, x: 3 * (BLOCK_SIZE + STREET_WIDTH) + STREET_WIDTH / 2, y: 2 * (BLOCK_SIZE + STREET_WIDTH) + STREET_WIDTH / 2 });
+
+            // Add water feature on edge
+            buildings.push({ isWater: true, x: -50, y: 0, width: 60, height: canvas.height });
+
+            const renderTime = Math.round(performance.now() - startTime);
+            document.getElementById('stat-buildings').textContent = buildings.filter(b => !b.isPlaza && !b.isWater).length;
+            document.getElementById('stat-population').textContent = (buildings.filter(b => !b.isPlaza && !b.isWater).length * 150 + randomInt(5000, 15000)).toLocaleString();
+            document.getElementById('stat-render-time').textContent = `${renderTime}ms`;
+        }
+
+        // Draw functions
+        function drawSky(isNight, palette) {
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            if (isNight) {
+                gradient.addColorStop(0, '#0a0a2e');
+                gradient.addColorStop(0.5, '#1a1a3e');
+                gradient.addColorStop(1, '#2a2a4e');
+            } else {
+                gradient.addColorStop(0, '#87CEEB');
+                gradient.addColorStop(0.5, '#b0e0e6');
+                gradient.addColorStop(1, '#f0e68c');
+            }
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Moon (night)
+            if (isNight) {
+                ctx.fillStyle = '#f5f5dc';
+                ctx.beginPath();
+                ctx.arc(canvas.width - 100, 80, 40, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Stars
+                ctx.fillStyle = '#fff';
+                for (let i = 0; i < 50; i++) {
+                    const x = random() * canvas.width;
+                    const y = random() * canvas.height * 0.4;
+                    const size = random() * 2;
+                    ctx.beginPath();
+                    ctx.arc(x, y, size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Sun (day)
+            if (!isNight) {
+                ctx.fillStyle = '#ffd700';
+                ctx.beginPath();
+                ctx.arc(canvas.width - 100, 100, 50, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Sun glow
+                const sunGlow = ctx.createRadialGradient(canvas.width - 100, 100, 50, canvas.width - 100, 100, 150);
+                sunGlow.addColorStop(0, 'rgba(255,215,0,0.3)');
+                sunGlow.addColorStop(1, 'rgba(255,215,0,0)');
+                ctx.fillStyle = sunGlow;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        function drawStreets(palette, offsetX, offsetY, zoom) {
+            // Street background
+            ctx.fillStyle = palette.street;
+
+            const gridCols = 8;
+            const gridRows = 6;
+
+            // Horizontal streets
+            for (let row = 0; row <= gridRows; row++) {
+                const y = row * (BLOCK_SIZE + STREET_WIDTH) - offsetY;
+                ctx.fillRect(0, y * zoom, canvas.width, STREET_WIDTH * zoom);
+            }
+
+            // Vertical streets
+            for (let col = 0; col <= gridCols; col++) {
+                const x = col * (BLOCK_SIZE + STREET_WIDTH) - offsetX;
+                ctx.fillRect(x * zoom, 0, STREET_WIDTH * zoom, canvas.height);
+            }
+
+            // Sidewalks
+            ctx.fillStyle = palette.sidewalk;
+            for (let row = 0; row <= gridRows; row++) {
+                const y = row * (BLOCK_SIZE + STREET_WIDTH) - offsetY;
+                ctx.fillRect(0, (y + 3) * zoom, canvas.width, 6 * zoom);
+                ctx.fillRect(0, (y + STREET_WIDTH - 9) * zoom, canvas.width, 6 * zoom);
+            }
+        }
+
+        function drawBuilding(building, isNight, palette, offsetX, offsetY, zoom) {
+            // Stagger animation
+            if (!reducedMotion && building.staggerOffset > 0) {
+                building.staggerOffset *= 0.95;
+                if (building.staggerOffset < 0.01) building.staggerOffset = 0;
+            }
+
+            building.draw(isNight, palette, offsetX, offsetY, zoom);
+        }
+
+        function drawPlaza(building, palette, offsetX, offsetY, zoom) {
+            const px = (building.x - BLOCK_SIZE / 2 - offsetX) * zoom;
+            const py = (building.y - BLOCK_SIZE / 2 - offsetY) * zoom;
+            const size = BLOCK_SIZE * zoom;
+
+            // Plaza base
+            ctx.fillStyle = '#d4c4a8';
+            ctx.fillRect(px, py, size, size);
+
+            // Fountain
+            const centerX = px + size / 2;
+            const centerY = py + size / 2;
+
+            ctx.fillStyle = palette.water;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 30 * zoom, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#666';
+            ctx.lineWidth = 3 * zoom;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 30 * zoom, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Water spray
+            if (!reducedMotion) {
+                ctx.strokeStyle = 'rgba(100,200,255,0.6)';
+                ctx.lineWidth = 2 * zoom;
+                const time = Date.now() / 200;
+                for (let i = 0; i < 8; i++) {
+                    const angle = (i / 8) * Math.PI * 2 + time;
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY);
+                    ctx.lineTo(centerX + Math.cos(angle) * 25 * zoom, centerY + Math.sin(angle) * 25 * zoom - 15 * zoom);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        function drawWater(building, palette, offsetX, offsetY, zoom) {
+            ctx.fillStyle = palette.water;
+            const wx = (building.x - offsetX) * zoom;
+            ctx.fillRect(0, 0, wx, canvas.height);
+
+            // Water shimmer
+            if (!reducedMotion) {
+                ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                const time = Date.now() / 500;
+                for (let y = 0; y < canvas.height; y += 20) {
+                    const shimmerX = wx * 0.3 + Math.sin(y * 0.05 + time) * 10;
+                    ctx.fillRect(shimmerX, y, 30 * zoom, 5);
+                }
+            }
+        }
+
+        function drawVehicles(palette, offsetX, offsetY, zoom, isNight) {
+            vehicles.forEach(v => {
+                if (trafficEnabled) {
+                    v.update();
+                }
+                v.draw(offsetX, offsetY, zoom, isNight);
+            });
+        }
+
+        function drawShadow(building, offsetX, offsetY, zoom, isNight) {
+            if (isNight) return;
+
+            const px = (building.x - offsetX) * zoom;
+            const py = (building.y - offsetY) * zoom;
+            const pw = building.width * zoom;
+            const ph = building.depth * zoom;
+            const buildingH = building.height * zoom;
+
+            // Directional shadow (sun from top-left)
+            ctx.fillStyle = 'rgba(0,0,0,0.15)';
+            ctx.beginPath();
+            ctx.moveTo(px + pw, py);
+            ctx.lineTo(px + pw + buildingH * 0.5, py - buildingH * 0.5);
+            ctx.lineTo(px + pw + buildingH * 0.5, py + ph - buildingH * 0.5);
+            ctx.lineTo(px + pw, py + ph);
+            ctx.fill();
+        }
+
+        // Main render
+        function render() {
+            const palette = isNight ? nightPalette : dayPalette;
+
+            // Apply earthquake shake
+            let shakeX = 0, shakeY = 0;
+            if (earthquakeActive) {
+                shakeX = (Math.random() - 0.5) * 10;
+                shakeY = (Math.random() - 0.5) * 10;
+            }
+
+            ctx.save();
+            ctx.translate(shakeX, shakeY);
+
+            // Clear and draw sky
+            drawSky(isNight, palette);
+
+            // Apply camera
+            const offsetX = camera.x;
+            const offsetY = camera.y;
+            const zoom = camera.zoom;
+
+            // Draw streets
+            drawStreets(palette, offsetX, offsetY, zoom);
+
+            // Draw buildings with shadows first (day only)
+            if (!isNight) {
+                buildings.filter(b => !b.isPlaza && !b.isWater).forEach(b => {
+                    drawShadow(b, offsetX, offsetY, zoom, isNight);
+                });
+            }
+
+            // Draw buildings
+            buildings.forEach(building => {
+                if (building.isPlaza) {
+                    drawPlaza(building, palette, offsetX, offsetY, zoom);
+                } else if (building.isWater) {
+                    drawWater(building, palette, offsetX, offsetY, zoom);
+                } else {
+                    drawBuilding(building, isNight, palette, offsetX, offsetY, zoom);
+                }
+            });
+
+            // Draw vehicles
+            if (trafficEnabled) {
+                drawVehicles(palette, offsetX, offsetY, zoom, isNight);
+            }
+
+            ctx.restore();
+        }
+
+        // FPS counter
+        let fpsCount = 0;
+        let fpsTime = 0;
+        let currentFps = 60;
+
+        function gameLoop(currentTime) {
+            requestAnimationFrame(gameLoop);
+
+            const deltaTime = 1 / 60;
+
+            // FPS
+            fpsCount++;
+            fpsTime += deltaTime;
+            if (fpsTime >= 1) {
+                currentFps = Math.round(fpsCount / fpsTime);
+                document.getElementById('fps').textContent = currentFps;
+                fpsCount = 0;
+                fpsTime = 0;
+            }
+
+            render();
+        }
+
+        // Resize handler
+        function resize() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+        }
+
+        // Event handlers
+        document.getElementById('btn-regenerate').addEventListener('click', () => {
+            generateCity();
+        });
+
+        document.getElementById('btn-day-night').addEventListener('click', () => {
+            isNight = !isNight;
+            document.getElementById('stat-time').textContent = isNight ? 'Night' : 'Day';
+        });
+
+        document.getElementById('btn-earthquake').addEventListener('click', () => {
+            if (reducedMotion) return;
+
+            earthquakeActive = true;
+            const badge = document.getElementById('earthquake-badge');
+            badge.style.display = 'block';
+
+            // Stagger buildings
+            buildings.forEach((b, i) => {
+                if (!b.isPlaza && !b.isWater) {
+                    setTimeout(() => {
+                        b.staggerOffset = 0.1;
+                    }, i * 20);
+                }
+            });
+
+            setTimeout(() => {
+                earthquakeActive = false;
+                badge.style.display = 'none';
+            }, 3000);
+        });
+
+        document.getElementById('btn-traffic').addEventListener('click', () => {
+            trafficEnabled = !trafficEnabled;
+            document.getElementById('btn-traffic').classList.toggle('active', trafficEnabled);
+
+            if (trafficEnabled && vehicles.length === 0) {
+                for (let i = 0; i < 15; i++) {
+                    vehicles.push(new Vehicle());
+                }
+            }
+        });
+
+        // Camera controls
+        canvas.addEventListener('mousedown', e => {
+            isDragging = true;
+            lastMouse = { x: e.clientX, y: e.clientY };
+        });
+
+        canvas.addEventListener('mousemove', e => {
+            if (!isDragging) return;
+            const dx = e.clientX - lastMouse.x;
+            const dy = e.clientY - lastMouse.y;
+            camera.x -= dx / camera.zoom;
+            camera.y -= dy / camera.zoom;
+            lastMouse = { x: e.clientX, y: e.clientY };
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+            const newZoom = Math.max(0.3, Math.min(3, camera.zoom * zoomFactor));
+
+            // Zoom toward mouse
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            const worldX = mouseX / camera.zoom + camera.x;
+            const worldY = mouseY / camera.zoom + camera.y;
+
+            camera.zoom = newZoom;
+
+            camera.x = worldX - mouseX / camera.zoom;
+            camera.y = worldY - mouseY / camera.zoom;
+        });
+
+        window.addEventListener('resize', resize);
+
+        // Initialize
+        resize();
+        generateCity();
+        gameLoop(performance.now());
+    </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "benchmark": "hogwarts-broom-flight-simulator",
+  "model": {
+    "name": "Grok 4.5",
+    "provider": "xAI",
+    "version": "4.5"
+  },
+  "run": {
+    "id": "2026-07-09-hogwarts-broom-flight-simulator",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    {
+      "kind": "script",
+      "url": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+    },
+    {
+      "kind": "script",
+      "url": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  ],
+  "warnings": [
+    "Uses Three.js ES modules from jsDelivr."
+  ]
+}

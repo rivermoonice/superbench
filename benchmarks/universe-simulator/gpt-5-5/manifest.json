@@ -1,0 +1,19 @@
+{
+  "benchmark": "universe-simulator",
+  "model": {
+    "name": "GPT-5.5",
+    "provider": "OpenAI",
+    "version": "5.5"
+  },
+  "run": {
+    "id": "2026-07-16-local",
+    "date": "2026-07-16"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 2,
+    "bytes": 14741
+  },
+  "warnings": []
+}

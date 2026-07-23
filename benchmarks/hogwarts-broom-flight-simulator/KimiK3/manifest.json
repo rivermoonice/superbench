@@ -1,0 +1,13 @@
+{
+  "benchmark": "hogwarts-broom-flight-simulator",
+  "model": { "name": "Kimi K3", "provider": "Moonshot AI", "version": "3" },
+  "run": { "id": "2026-07-16-kimik3-01", "date": "2026-07-16" },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 3, "bytes": 656715 },
+  "warnings": [
+    "Water reflection is a custom shader approximation (fresnel, animated moon glint and sparkle), not a true scene reflection.",
+    "On software/CPU rasterizers (SwiftShader, llvmpipe) the page automatically lowers quality: no MSAA, smaller shadow map, and every 4th frame rendered; full quality is used on real GPUs.",
+    "Under prefers-reduced-motion, camera banking/sway is reduced, particles and fog/water animation are frozen, and auto-flight continues unchanged."
+  ]
+}

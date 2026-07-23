@@ -1,0 +1,19 @@
+{
+  "benchmark": "yingzao-fashi-assembly",
+  "model": {
+    "name": "claude-fable-5",
+    "provider": "Cursor",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-21-local",
+    "date": "2026-07-21"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 0,
+    "bytes": 0
+  },
+  "warnings": []
+}

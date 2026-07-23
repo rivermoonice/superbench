@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Low-Poly World Explorer</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div id="hud">
+    <div id="hud-right">
+      <div id="fps">FPS: —</div>
+      <div id="compass" aria-label="Compass">
+        <div id="compass-rose"><span id="compass-needle">N</span></div>
+      </div>
+      <div id="inventory" aria-live="polite">
+        <div class="inv-title">Inventory</div>
+        <div id="inv-items"></div>
+      </div>
+    </div>
+    <div id="controls-hint">WASD move · drag look · E harvest · C craft · F toggle fly</div>
+    <div id="interact-hint" class="hidden"></div>
+  </div>
+
+  <div id="craft-menu" class="hidden" role="dialog" aria-label="Craft menu">
+    <h2>Workbench</h2>
+    <p class="craft-sub">Craft with harvested materials. Items place at your feet.</p>
+    <ul id="recipe-list"></ul>
+    <button type="button" id="craft-close">Close (Esc)</button>
+  </div>
+
+  <div id="crosshair" aria-hidden="true"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

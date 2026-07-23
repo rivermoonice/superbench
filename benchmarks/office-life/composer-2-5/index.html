@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The 9-to-5 — Office Life Simulator</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <svg id="office" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice" aria-label="Office floor plan"></svg>
+  <div class="hud" role="status" aria-live="polite">
+    <div class="hud-panel top-right">
+      <div class="hud-row"><span class="hud-label">FPS</span><span id="fps" class="hud-value">--</span></div>
+      <div class="hud-row"><span class="hud-label">Tasks done</span><span id="tasks" class="hud-value">0</span></div>
+      <div class="hud-row"><span class="hud-label">Sim time</span><span id="clock" class="hud-value">9:00 AM</span></div>
+    </div>
+    <div class="hud-panel bottom-left"><div id="hint" class="hint">Space pause · R reset · bottom bar triggers events</div></div>
+  </div>
+  <div class="controls-bar">
+    <button id="btn-emergency" class="control-btn">Emergency Meeting</button>
+    <button id="btn-lunch" class="control-btn">Lunch Break</button>
+  </div>
+  <script src="js/main.js"></script>
+</body>
+</html>

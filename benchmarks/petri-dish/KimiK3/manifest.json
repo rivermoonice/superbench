@@ -1,0 +1,13 @@
+{
+  "benchmark": "petri-dish",
+  "model": { "name": "Kimi K3", "provider": "Moonshot AI", "version": "3" },
+  "run": { "id": "2026-07-16-kimik3-01", "date": "2026-07-16" },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": { "files": 2, "bytes": 40797 },
+  "warnings": [
+    "Prey also starve slowly when they cannot find food (an added energy rule for equilibrium); the spec only mandated prey reproduction and predation.",
+    "Reproduction is capped at 240 prey, 40 predators and 150 food particles to protect the 60fps budget; the Add buttons can exceed these caps.",
+    "Space (pause/resume) and R (reset) keyboard shortcuts were added for keyboard accessibility; the spec defines sidebar buttons only."
+  ]
+}

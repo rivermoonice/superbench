@@ -1,0 +1,24 @@
+{
+  "benchmark": "low-poly-world",
+  "model": {
+    "name": "Kimi K3",
+    "provider": "Moonshot AI",
+    "version": "3"
+  },
+  "run": {
+    "id": "2026-07-16-kimik3-01",
+    "date": "2026-07-16"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 3,
+    "bytes": 660530
+  },
+  "warnings": [
+    "Harvested cedars and rock outcrops regrow after ~45-75s so the crafting loop never dead-ends; this regrowth is an intentional gameplay choice, not a spec requirement.",
+    "When a software rasterizer (SwiftShader/llvmpipe) is detected, the page lowers internal resolution to 0.4x, disables MSAA, shrinks the shadow map to 512, and throttles the render loop so headless/software environments stay responsive; real GPUs get the full-quality path (1.5x pixel ratio cap, MSAA, 1024 shadow map, unthrottled).",
+    "A small window.__isle test hook (state readout + teleport) is exposed for automated probing; it does not affect gameplay.",
+    "Shadow maps are re-rendered on demand (tree/rock/craft changes) rather than every frame, a deliberate performance trade since the sun is static."
+  ]
+}

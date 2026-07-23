@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Universe Simulator — Cosmic System Visualization</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=Outfit:wght@200;300;400;600&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: #03040a; color: #f0f4f8;
+  font-family: 'Space Grotesk', 'Outfit', system-ui, sans-serif;
+  user-select: none;
+}
+
+#canvas-container {
+  position: fixed; inset: 0; z-index: 1;
+}
+#canvas-container canvas {
+  display: block; width: 100%; height: 100%; outline: none;
+}
+
+/* Glass HUD */
+.hud-glass {
+  background: rgba(3, 6, 18, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 0 60px rgba(255, 255, 255, 0.02);
+}
+
+/* Title Bar */
+#title-bar {
+  position: fixed; top: 24px; left: 24px; z-index: 20;
+  padding: 22px 28px; max-width: 420px;
+  animation: slideDown 1s ease-out both;
+}
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+#title-bar h1 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700; font-size: 26px; letter-spacing: -1.2px;
+  line-height: 1.15; color: #fff;
+  text-shadow: 0 0 40px rgba(120, 160, 220, 0.35);
+}
+#title-bar .subtitle {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 300; font-size: 13px; letter-spacing: 0.8px;
+  color: rgba(200, 215, 240, 0.55); margin-top: 6px;
+  text-transform: uppercase;
+}
+#title-bar .divider {
+  width: 48px; height: 2px; margin-top: 14px; border-radius: 1px;
+  background: linear-gradient(90deg, #7ba8d6 0%, rgba(123, 168, 214, 0.1) 100%);
+}
+
+/* Controls Panel */
+#controls-panel {
+  position: fixed; bottom: 28px; right: 28px; z-index: 20;
+  padding: 22px 26px; min-width: 300px;
+  animation: slideUp 1s ease-out both;
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+#controls-panel h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600; font-size: 13px; letter-spacing: 1.5px;
+  text-transform: uppercase; color: rgba(255, 255, 255, 0.85);
+  margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+}
+#controls-panel h3::before {
+  content: ''; width: 10px; height: 10px; border-radius: 50%;
+  background: linear-gradient(135deg, #7ba8d6, #5a8bb8); box-shadow: 0 0 10px #7ba8d6;
+  animation: pulseDot 2.5s ease-in-out infinite;
+}
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.6; transform: scale(0.85); }
+}
+
+.control-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; margin-bottom: 12px;
+}
+.control-row:last-of-type { margin-bottom: 0; }
+.control-row label {
+  font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 400;
+  color: rgba(220, 230, 245, 0.75);
+}
+.control-row .value {
+  font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 600;
+  color: #fff; min-width: 44px; text-align: right; letter-spacing: 0.5px;
+}
+
+/* Slider */
+.slider-wrap {
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.05);
+}
+#time-slider {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 6px; border-radius: 3px;
+  background: linear-gradient(90deg, rgba(123,168,214,0.2) 0%, rgba(123,168,214,0.05) 100%);
+  outline: none; cursor: pointer;
+}
+#time-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: linear-gradient(135deg, #8cbce4, #5a8bb8);
+  border: 2px solid rgba(255,255,255,0.15);
+  box-shadow: 0 0 12px rgba(123,168,214,0.5), 0 2px 8px rgba(0,0,0,0.4);
+  transition: transform .15s ease;
+}
+#time-slider::-webkit-slider-thumb:hover { transform: scale(1.15); }
+#time-slider::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.15);
+  background: linear-gradient(135deg, #8cbce4, #5a8bb8);
+  box-shadow: 0 0 12px rgba(123,168,214,0.5);
+}
+
+/* Legend */
+#legend {
+  position: fixed; bottom: 28px; left: 28px; z-index: 20;
+  padding: 18px 22px; max-width: 340px;
+  animation: slideUp 1.2s ease-out both;
+}
+#legend h4 {
+  font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 11px;
+  letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.5);
+  margin-bottom: 10px;
+}
+#legend ul { list-style: none; }
+#legend li {
+  display: flex; align-items: center; gap: 8px; font-family: 'Outfit', sans-serif;
+  font-size: 11px; font-weight: 300; color: rgba(210, 225, 240, 0.7); padding: 2px 0;
+}
+#legend .swatch {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  box-shadow: 0 0 6px currentColor;
+}
+
+/* Info tooltip (hover over planet) */
+#tooltip {
+  position: fixed; z-index: 30; pointer-events: none; opacity: 0; transition: opacity .25s ease;
+  padding: 10px 16px; border-radius: 10px;
+  background: rgba(3, 6, 18, 0.85); border: 1px solid rgba(255,255,255,0.08);
+  backdrop-filter: blur(10px); box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+  font-family: 'Outfit', sans-serif; font-size: 12px; color: #e0e8f0;
+  max-width: 220px;
+}
+#tooltip .tip-name {
+  font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 13px; color: #fff;
+  margin-bottom: 4px;
+}
+#tooltip .tip-detail { color: rgba(200,215,240,0.55); font-size: 11px; }
+
+/* Responsive */
+@media (max-width: 860px) {
+  #title-bar { max-width: 90%; padding: 18px 20px; }
+  #title-bar h1 { font-size: 20px; }
+  #controls-panel { left: 28px; right: 28px; bottom: 120px; min-width: auto; }
+  #legend { left: 28px; right: 28px; bottom: 28px; max-width: none; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  #title-bar, #controls-panel, #legend { animation: none; opacity: 1; }
+  #controls-panel h3::before { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div id="tooltip"><div class="tip-name"></div><div class="tip-detail"></div></div>
+
+<div id="title-bar" class="hud-glass">
+  <h1>Universe Simulator</h1>
+  <div class="subtitle">Real-time cosmic orbital dynamics</div>
+  <div class="divider"></div>
+</div>
+
+<div id="controls-panel" class="hud-glass">
+  <h3>Simulation Controls</h3>
+  <div class="control-row">
+    <label>Time Scale</label>
+    <span id="time-value" class="value">1.0x</span>
+  </div>
+  <div class="slider-wrap">
+    <input id="time-slider" type="range" min="0.1" max="8" step="0.1" value="1">
+  </div>
+  <div class="control-row" style="margin-top:8px;">
+    <label>Orbital Speed</label>
+    <span id="orbit-value" class="value">1.00</span>
+  </div>
+  <div class="slider-wrap">
+    <input id="orbit-slider" type="range" min="0.1" max="3" step="0.1" value="1">
+  </div>
+</div>
+
+<div id="legend" class="hud-glass">
+  <h4>Solar System</h4>
+  <ul>
+    <li><span class="swatch" style="background:#ffd966; color:#ffd966;"></span> Sun</li>
+    <li><span class="swatch" style="background:#a1a1a1; color:#a1a1a1;"></span> Mercury</li>
+    <li><span class="swatch" style="background:#e8b070; color:#e8b070;"></span> Venus</li>
+    <li><span class="swatch" style="background:#4d88c4; color:#4d88c4;"></span> Earth</li>
+    <li><span class="swatch" style="background:#c4553a; color:#c4553a;"></span> Mars</li>
+    <li><span class="swatch" style="background:#cfa072; color:#cfa072;"></span> Jupiter</li>
+    <li><span class="swatch" style="background:#dcc896; color:#dcc896;"></span> Saturn</li>
+    <li><span class="swatch" style="background:#7dc8e0; color:#7dc8e0;"></span> Uranus</li>
+    <li><span class="swatch" style="background:#4060a8; color:#4060a8;"></span> Neptune</li>
+  </ul>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  // === Setup ===
+  const container = document.getElementById('canvas-container');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x03040a);
+  scene.fog = new THREE.FogExp2(0x03040a, 0.002);
+
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 800);
+  camera.position.set(0, 28, 48);
+
+  // === Lighting ===
+  const sunLight = new THREE.PointLight(0xffaa55, 3.5, 400, 1.8);
+  sunLight.position.set(0, 0, 0);
+  scene.add(sunLight);
+
+  const ambient = new THREE.AmbientLight(0x334477, 0.35);
+  scene.add(ambient);
+
+  const hemi = new THREE.HemisphereLight(0x6677aa, 0x112233, 0.3);
+  scene.add(hemi);
+
+  // === Background Stars ===
+  const starCount = 3200;
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount * 3; i++) {
+    starPos[i] = (Math.random() - 0.5) * 400;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+
+  const starMat = new THREE.PointsMaterial({
+    color: 0xcce0f0,
+    size: 0.85,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.85,
+  });
+  const stars = new THREE.Points(starGeo, starMat);
+  scene.add(stars);
+
+  // === Orbit Lines ===
+  const orbitMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, depthWrite: false });
+
+  // === Sun ===
+  const sunGeo = new THREE.SphereGeometry(4.2, 48, 48);
+  const sunMat = new THREE.MeshStandardMaterial({
+    emissive: 0xffaa55,
+    emissiveIntensity: 1.0,
+    color: 0xffcc77,
+    roughness: 1,
+  });
+  const sun = new THREE.Mesh(sunGeo, sunMat);
+  scene.add(sun);
+
+  // Sun glow sprite
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = 128; glowCanvas.height = 128;
+  const gCtx = glowCanvas.getContext('2d');
+  const grad = gCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255, 200, 120, 0.9)');
+  grad.addColorStop(0.3, 'rgba(255, 170, 90, 0.3)');
+  grad.addColorStop(1, 'rgba(255, 140, 60, 0)');
+  gCtx.fillStyle = grad;
+  gCtx.fillRect(0, 0, 128, 128);
+  const glowTex = new THREE.CanvasTexture(glowCanvas);
+  const glowMat = new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+  const glowSprite = new THREE.Sprite(glowMat);
+  glowSprite.scale.set(18, 18, 1);
+  sun.add(glowSprite);
+
+  // === Planets ===
+  const planets = [
+    { name: 'Mercury', color: '#b0b0b0', size: 0.35, dist: 8, speed: 4.15, tilt: 0.03 },
+    { name: 'Venus',   color: '#e8b070', size: 0.65, dist: 11, speed: 1.62, tilt: 0.05 },
+    { name: 'Earth',   color: '#4d88c4', size: 0.7,  dist: 15, speed: 1.0,  tilt: 0.41 },
+    { name: 'Mars',    color: '#c4553a', size: 0.55, dist: 19, speed: 0.53, tilt: 0.44 },
+    { name: 'Jupiter', color: '#cfa072', size: 2.1,  dist: 28, speed: 0.084, tilt: 0.05 },
+    { name: 'Saturn',  color: '#dcc896', size: 1.75, dist: 36, speed: 0.034, tilt: 0.47 },
+    { name: 'Uranus',  color: '#7dc8e0', size: 1.2,  dist: 44, speed: 0.012, tilt: 1.7 },
+    { name: 'Neptune', color: '#4060a8', size: 1.15, dist: 52, speed: 0.006, tilt: 0.5 },
+  ];
+
+  const planetMeshes = [];
+
+  planets.forEach(p => {
+    // Orbit ring
+    const ringGeo = new THREE.RingGeometry(p.dist - 0.06, p.dist + 0.06, 120);
+    const ring = new THREE.Mesh(ringGeo, orbitMat);
+    ring.rotation.x = Math.PI / 2;
+    scene.add(ring);
+
+    const meshGeo = new THREE.SphereGeometry(p.size, 24, 24);
+
+    // Slight procedural texture via varied roughness
+    const meshMat = new THREE.MeshStandardMaterial({
+      color: p.color,
+      roughness: 0.8 + Math.random() * 0.2,
+      metalness: 0.05 + Math.random() * 0.1,
+      emissive: new THREE.Color(p.color).multiplyScalar(0.15),
+      emissiveIntensity: 0.4,
+    });
+
+    const mesh = new THREE.Mesh(meshGeo, meshMat);
+    mesh.rotation.z = p.tilt;
+    scene.add(mesh);
+
+    // Saturn ring
+    if (p.name === 'Saturn') {
+      const ringGeoSat = new THREE.RingGeometry(p.size * 1.2, p.size * 1.85, 64);
+      const ringMatSat = new THREE.MeshStandardMaterial({
+        color: 0xd4c8a0,
+        roughness: 0.85,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.7,
+        side: THREE.DoubleSide,
+      });
+      const ringSat = new THREE.Mesh(ringGeoSat, ringMatSat);
+      ringSat.rotation.x = Math.PI / 2;
+      mesh.add(ringSat);
+    }
+
+    planetMeshes.push({ mesh, name: p.name, color: p.color, dist: p.dist, speed: p.speed, tilt: p.tilt });
+  });
+
+  // === Interaction ===
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  const tooltip = document.getElementById('tooltip');
+
+  let mouseX = 0, mouseY = 0;
+  window.addEventListener('pointermove', (e) => {
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+  }, { passive: true });
+
+  // === Controls ===
+  let timeScale = 1;
+  let orbitScale = 1;
+  const timeEl = document.getElementById('time-value');
+  const orbitEl = document.getElementById('orbit-value');
+  const timeSlider = document.getElementById('time-slider');
+  const orbitSlider = document.getElementById('orbit-slider');
+
+  timeSlider.addEventListener('input', (e) => { timeScale = parseFloat(e.target.value); timeEl.textContent = timeScale.toFixed(1) + 'x'; });
+  orbitSlider.addEventListener('input', (e) => { orbitScale = parseFloat(e.target.value); orbitEl.textContent = orbitScale.toFixed(2); });
+
+  // === Animation ===
+  let time = 0;
+  const clock = new THREE.Clock();
+
+  // Orbit camera gently
+  let camAngle = 0;
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = clock.getDelta();
+    time += dt * timeScale;
+
+    // Rotate sun slightly
+    sun.rotation.y += dt * 0.05 * timeScale;
+
+    // Orbit planets
+    planetMeshes.forEach(p => {
+      const angle = time * p.speed * orbitScale;
+      p.mesh.position.x = Math.cos(angle) * p.dist;
+      p.mesh.position.z = Math.sin(angle) * p.dist;
+      p.mesh.rotation.y += dt * 0.6 * timeScale;
+    });
+
+    // Camera orbit
+    camAngle += dt * 0.05;
+    const r = 48 + Math.sin(camAngle * 0.3) * 6;
+    camera.position.x = Math.sin(camAngle) * r;
+    camera.position.z = Math.cos(camAngle) * r;
+    camera.position.y = 28 + Math.sin(camAngle * 0.15) * 4;
+    camera.lookAt(0, 1, 0);
+
+    // Raycast for tooltip
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects(planetMeshes.map(p => p.mesh));
+    if (hits.length > 0) {
+      const name = hits[0].object.name || 'Planet';
+      const pInfo = planetMeshes.find(p => p.mesh === hits[0].object);
+      if (pInfo) {
+        tooltip.style.opacity = '1';
+        tooltip.style.left = (mouseX + 14) + 'px';
+        tooltip.style.top = (mouseY + 14) + 'px';
+        tooltip.querySelector('.tip-name').textContent = pInfo.name;
+        tooltip.querySelector('.tip-detail').textContent = 'Orbital distance: ' + pInfo.dist + ' · Speed: ' + pInfo.speed.toFixed(3);
+      }
+    } else {
+      tooltip.style.opacity = '0';
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  // Resize
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+</body>
+</html>

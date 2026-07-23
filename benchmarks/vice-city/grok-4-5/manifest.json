@@ -1,0 +1,22 @@
+{
+  "benchmark": "vice-city",
+  "model": {
+    "name": "Grok 4.5",
+    "provider": "xAI",
+    "version": "4.5"
+  },
+  "run": {
+    "id": "2026-07-09-f36e",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 6,
+    "bytes": 26661
+  },
+  "warnings": [
+    "City rendered as 2.5D isometric canvas (not full WebGL 3D).",
+    "Traffic intersection logic is lightweight probabilistic stops."
+  ]
+}

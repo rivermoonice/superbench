@@ -1,0 +1,31 @@
+{
+  "benchmark": "universe-simulator",
+  "title": "Universe Simulator — Interactive Solar System",
+  "model": {
+    "name": "Opus 4.8",
+    "provider": "Cursor",
+    "version": "4.8"
+  },
+  "run": {
+    "id": "2026-07-22-universe-0002",
+    "date": "2026-07-22"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://unpkg.com/three@0.160.0/build/three.min.js",
+    "https://unpkg.com/three@0.160.0/examples/js/controls/OrbitControls.js"
+  ],
+  "features": [
+    "Full 8-planet solar system with accurate relative sizes",
+    "Saturn rings, Earth moon, atmospheric glow on Earth and Venus",
+    "10,000+ procedural star starfield with nebula particle background",
+    "OrbitControls with smooth damping — rotate, zoom, click-to-focus",
+    "Real-time HUD with planet facts, distance, and orbital period",
+    "Time warp slider from 0x to 3x orbital speed",
+    "BufferGeometry stars with vertex colors, space dust particles"
+  ],
+  "warnings": [
+    "Requires WebGL and network access for Three.js CDN dependencies.",
+    "All geometry is procedural — no external texture or model assets required."
+  ]
+}

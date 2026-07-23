@@ -1,0 +1,23 @@
+{
+  "benchmark": "helms-deep",
+  "model": {
+    "name": "Kimi K3",
+    "provider": "Moonshot AI",
+    "version": "3"
+  },
+  "run": {
+    "id": "2026-07-16-kimik3-01",
+    "date": "2026-07-16"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 3,
+    "bytes": 682729
+  },
+  "warnings": [
+    "The great hall and keep interiors are not enterable; their doors glow warmly but the halls themselves are not modeled.",
+    "When a software rasterizer (SwiftShader/llvmpipe) is detected, the page lowers resolution, disables shadows, and rasterizes frames on demand instead of every animation tick, so headless captures cannot starve; real GPUs always get the full-quality path.",
+    "Distant valley campfires are billboard sprites without individual point lights."
+  ]
+}

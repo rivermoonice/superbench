@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090b0b">
+  <title>Yingzao Fashi Assembly · 营造法式</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main class="experience" aria-label="Interactive Yingzao Fashi timber hall assembly">
+    <canvas id="scene" aria-label="Three-dimensional Chinese timber hall"></canvas>
+    <div class="atmosphere" aria-hidden="true"></div>
+
+    <div id="loading" class="loading" role="status">
+      <div class="loading-mark">營</div>
+      <div class="loading-line"><span></span></div>
+      <p>Preparing the timber frame</p>
+    </div>
+
+    <header class="masthead">
+      <div class="seal" aria-hidden="true">營</div>
+      <div class="title-lockup">
+        <p class="kicker">北宋官式营造 · 五开间大殿</p>
+        <h1><span>营造法式</span> Yingzao Fashi Assembly</h1>
+      </div>
+    </header>
+
+    <div class="scene-status" aria-live="polite">
+      <span class="status-light"></span>
+      <span id="statusText">Assembly complete</span>
+      <b id="memberCount">148 members</b>
+    </div>
+
+    <section class="stage-panel museum-panel" aria-labelledby="assemblyTitle">
+      <div class="panel-heading">
+        <div>
+          <span class="section-number">01</span>
+          <h2 id="assemblyTitle">Construction sequence</h2>
+        </div>
+        <p>Five stages follow the load path from stone plinth to tiled roof.</p>
+      </div>
+
+      <ol class="stage-list" id="stageList">
+        <li>
+          <button class="stage-item" type="button" data-stage="1" aria-label="Go to stage 1, erect columns">
+            <span class="stage-index">01</span>
+            <span class="stage-copy"><b>立柱</b><small>Erect columns</small></span>
+            <span class="stage-state" aria-hidden="true"></span>
+          </button>
+        </li>
+        <li>
+          <button class="stage-item" type="button" data-stage="2" aria-label="Go to stage 2, place tie-beams">
+            <span class="stage-index">02</span>
+            <span class="stage-copy"><b>安枋</b><small>Lock the frame</small></span>
+            <span class="stage-state" aria-hidden="true"></span>
+          </button>
+        </li>
+        <li>
+          <button class="stage-item" type="button" data-stage="3" aria-label="Go to stage 3, install beams and purlins">
+            <span class="stage-index">03</span>
+            <span class="stage-copy"><b>架梁</b><small>Raise beams</small></span>
+            <span class="stage-state" aria-hidden="true"></span>
+          </button>
+        </li>
+        <li>
+          <button class="stage-item" type="button" data-stage="4" aria-label="Go to stage 4, place dougong brackets">
+            <span class="stage-index">04</span>
+            <span class="stage-copy"><b>斗拱</b><small>Set bracket sets</small></span>
+            <span class="stage-state" aria-hidden="true"></span>
+          </button>
+        </li>
+        <li>
+          <button class="stage-item" type="button" data-stage="5" aria-label="Go to stage 5, complete roof">
+            <span class="stage-index">05</span>
+            <span class="stage-copy"><b>屋面</b><small>Close the roof</small></span>
+            <span class="stage-state" aria-hidden="true"></span>
+          </button>
+        </li>
+      </ol>
+
+      <div class="stage-narrative">
+        <span id="stageChinese">屋面</span>
+        <p id="stageDescription">Lay the rafters, then close the hall beneath sweeping tile planes.</p>
+      </div>
+    </section>
+
+    <aside class="component-panel museum-panel" aria-labelledby="componentTitle">
+      <div class="panel-heading compact">
+        <div>
+          <span class="section-number">02</span>
+          <h2 id="componentTitle">Structural lexicon</h2>
+        </div>
+        <p>Hover any member to inspect its role.</p>
+      </div>
+      <ul class="component-list" id="componentList">
+        <li data-component="column"><i class="swatch vermilion"></i><div><b>柱 <em>zhù</em></b><span>Columns</span></div></li>
+        <li data-component="fang"><i class="swatch redwood"></i><div><b>枋 <em>fāng</em></b><span>Tie-beams</span></div></li>
+        <li data-component="beam"><i class="swatch timber"></i><div><b>梁 <em>liáng</em></b><span>Beams</span></div></li>
+        <li data-component="purlin"><i class="swatch darkwood"></i><div><b>檩 <em>lǐn</em></b><span>Purlins</span></div></li>
+        <li data-component="rafter"><i class="swatch honey"></i><div><b>椽 <em>chuán</em></b><span>Rafters</span></div></li>
+        <li data-component="dougong"><i class="swatch cinnabar"></i><div><b>斗拱 <em>dǒu gǒng</em></b><span>Bracket sets</span></div></li>
+      </ul>
+    </aside>
+
+    <section class="material-panel museum-panel" aria-labelledby="materialTitle">
+      <div class="material-heading">
+        <div>
+          <span class="section-number">03</span>
+          <h2 id="materialTitle">Material study</h2>
+        </div>
+        <output id="ageValue" for="ageRange">18</output>
+      </div>
+      <label class="range-label" for="ageRange"><span>新作 · new</span><b>Age erosion</b><span>古建 · ancient</span></label>
+      <input id="ageRange" type="range" min="0" max="100" value="18" step="1" aria-label="Age erosion from new to ancient">
+      <button id="xrayButton" class="xray-button" type="button" aria-pressed="false">
+        <span class="xray-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span><b>X-ray structure</b><small>Reveal frame and joinery</small></span>
+        <em id="xrayState">Off</em>
+      </button>
+    </section>
+
+    <div class="control-dock museum-panel" aria-label="Assembly playback controls">
+      <div class="current-stage">
+        <span>Stage</span>
+        <b id="stageNumber">05</b>
+        <i>/ 05</i>
+      </div>
+      <div class="transport">
+        <button id="playButton" type="button">Play</button>
+        <button id="pauseButton" type="button">Pause</button>
+        <button id="stepButton" type="button">Step +</button>
+        <button id="resetButton" type="button">Reset</button>
+      </div>
+      <div class="progress-wrap">
+        <div id="progressTrack" class="progress-track" role="progressbar" aria-label="Assembly progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" tabindex="0">
+          <span id="progressFill"></span>
+          <i style="left:20%"></i><i style="left:40%"></i><i style="left:60%"></i><i style="left:80%"></i>
+        </div>
+        <span id="progressValue">100%</span>
+      </div>
+    </div>
+
+    <div id="componentTooltip" class="component-tooltip" role="status" aria-live="polite">
+      <span id="tooltipStage">Structural member</span>
+      <div><b id="tooltipChinese">柱</b><em id="tooltipPinyin">zhù</em><strong id="tooltipEnglish">Columns</strong></div>
+      <p id="tooltipDescription">Vertical timber posts establish the bay grid.</p>
+    </div>
+
+    <div class="interaction-hint" aria-hidden="true">
+      <span>Drag to orbit</span><i></i><span>Scroll to zoom</span><i></i><span>Hover to inspect</span>
+    </div>
+
+    <div id="webglFallback" class="webgl-fallback" hidden>
+      <b>WebGL is unavailable</b>
+      <p>This study requires a browser with WebGL enabled.</p>
+    </div>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0c1014">
+  <title>Helm's Deep — First-Person Exploration | Opus 4.8 Benchmark</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Interactive 3D exploration of Helm's Deep, the Hornburg fortress"></canvas>
+
+  <div id="start-screen" class="start-screen">
+    <div class="title-block">
+      <p class="eyebrow">THE HORNBURG &middot; ROHAN &middot; OPUS 4.8</p>
+      <h1>Helm's Deep</h1>
+      <p class="subtitle">Walk the rain-soaked walls before the storm breaks.</p>
+      <button id="enter-button" type="button">Enter the fortress</button>
+      <p class="controls-copy">WASD move &middot; Mouse look &middot; Shift run &middot; Space jump &middot; Esc release</p>
+    </div>
+  </div>
+
+  <div id="hud" class="hud" aria-hidden="true">
+    <div class="location-card">
+      <span class="location-kicker">CURRENT POSITION</span>
+      <strong id="location">The Causeway</strong>
+    </div>
+    <div class="crosshair"><span></span><span></span></div>
+    <div class="status-row">
+      <div><span>BEARING</span><strong id="bearing">N</strong></div>
+      <div><span>PACE</span><strong id="pace">WALK</strong></div>
+    </div>
+  </div>
+
+  <div class="vignette"></div>
+  <div class="rain-glass"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

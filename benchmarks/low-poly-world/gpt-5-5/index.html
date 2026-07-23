@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Low-Poly World Explorer</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { overflow: hidden; background: #1a0a2e; font-family: Georgia, serif; }
+        canvas { display: block; }
+
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #1a0a2e;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #f4d03f;
+            font-size: 24px;
+            z-index: 1000;
+        }
+
+        #loading.hidden { display: none; }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(244, 208, 63, 0.3);
+            border-top-color: #f4d03f;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        #error {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #1a0a2e;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #e74c3c;
+            font-size: 18px;
+            z-index: 1001;
+            text-align: center;
+            padding: 20px;
+        }
+
+        #error.visible { display: flex; }
+
+        #hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        #stats {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #f4d03f;
+            font-size: 14px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            text-align: right;
+        }
+
+        #stats span { display: block; margin-bottom: 8px; }
+
+        #compass {
+            width: 80px;
+            height: 80px;
+            position: absolute;
+            top: 100px;
+            right: 20px;
+        }
+
+        #compass-needle {
+            width: 4px;
+            height: 60px;
+            background: linear-gradient(to bottom, #e74c3c 50%, #ecf0f1 50%);
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            transform-origin: center bottom;
+        }
+
+        #compass-ring {
+            width: 100%;
+            height: 100%;
+            border: 3px solid #f4d03f;
+            border-radius: 50%;
+            position: relative;
+        }
+
+        #compass-labels {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            font-size: 12px;
+            color: #f4d03f;
+        }
+
+        #compass-labels span { position: absolute; }
+        #compass-labels .n { top: 2px; left: 50%; transform: translateX(-50%); }
+        #compass-labels .s { bottom: 2px; left: 50%; transform: translateX(-50%); }
+        #compass-labels .e { right: 2px; top: 50%; transform: translateY(-50%); }
+        #compass-labels .w { left: 2px; top: 50%; transform: translateY(-50%); }
+
+        #minimap {
+            width: 150px;
+            height: 150px;
+            position: absolute;
+            top: 200px;
+            right: 20px;
+            background: rgba(26, 10, 46, 0.85);
+            border: 2px solid #9b59b6;
+            border-radius: 8px;
+        }
+
+        #minimap-canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 6px;
+        }
+
+        #controls-hint {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            color: #ecf0f1;
+            font-size: 14px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            transition: opacity 1s ease;
+            background: rgba(26, 10, 46, 0.7);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(155, 89, 182, 0.5);
+        }
+
+        #inventory {
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            color: #f4d03f;
+            font-size: 14px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            text-align: right;
+            background: rgba(26, 10, 46, 0.85);
+            padding: 15px 20px;
+            border-radius: 8px;
+            border: 2px solid #9b59b6;
+        }
+
+        #inventory h3 {
+            margin-bottom: 10px;
+            font-size: 16px;
+            color: #ecf0f1;
+        }
+
+        #inventory-items span {
+            display: inline-block;
+            margin: 4px;
+            padding: 4px 8px;
+            background: rgba(155, 89, 182, 0.3);
+            border-radius: 4px;
+        }
+
+        #craft-menu {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #1a0a2e 0%, #2d1b4e 100%);
+            border: 3px solid #9b59b6;
+            border-radius: 16px;
+            padding: 30px;
+            color: #ecf0f1;
+            display: none;
+            pointer-events: auto;
+            min-width: 350px;
+            box-shadow: 0 0 50px rgba(155, 89, 182, 0.5);
+        }
+
+        #craft-menu.active { display: block; }
+
+        #craft-menu h2 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #f4d03f;
+            font-size: 24px;
+        }
+
+        .recipe {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            margin: 8px 0;
+            background: rgba(155, 89, 182, 0.2);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .recipe:hover { background: rgba(155, 89, 182, 0.4); }
+        .recipe.disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .recipe-info { flex: 1; }
+        .recipe-name { font-size: 16px; font-weight: bold; }
+        .recipe-cost { font-size: 12px; color: #aaa; margin-top: 4px; }
+
+        #craft-close {
+            display: block;
+            margin: 20px auto 0;
+            padding: 10px 30px;
+            background: #9b59b6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            pointer-events: auto;
+        }
+
+        #craft-close:hover { background: #8e44ad; }
+
+        #interaction-prompt {
+            position: fixed;
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(26, 10, 46, 0.9);
+            color: #f4d03f;
+            padding: 15px 30px;
+            border-radius: 10px;
+            border: 2px solid #9b59b6;
+            display: none;
+            font-size: 16px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 10px rgba(155, 89, 182, 0.5); }
+            50% { box-shadow: 0 0 25px rgba(155, 89, 182, 0.8); }
+        }
+
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+        }
+
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255,255,255,0.7);
+        }
+
+        #crosshair::before {
+            width: 2px;
+            height: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        #crosshair::after {
+            width: 100%;
+            height: 2px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        #fly-indicator {
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            transform: translateY(-50%);
+            color: #3498db;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            display: none;
+        }
+
+        #fly-indicator.active { display: block; }
+
+        #click-prompt {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(26, 10, 46, 0.9);
+            color: #f4d03f;
+            padding: 20px 40px;
+            border-radius: 12px;
+            border: 2px solid #9b59b6;
+            font-size: 18px;
+            text-align: center;
+            z-index: 200;
+        }
+
+        #click-prompt.hidden { display: none; }
+
+        @media (prefers-reduced-motion: reduce) {
+            #controls-hint { animation: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <div class="spinner"></div>
+        Loading world...
+    </div>
+
+    <div id="error">
+        <div style="font-size: 48px; margin-bottom: 20px;">⚠</div>
+        <div id="error-message">Failed to load. Please refresh the page.</div>
+    </div>
+
+    <div id="hud">
+        <div id="stats">
+            <span id="fps">FPS: 60</span>
+            <span id="inventory-hud">Wood: 0 · Stone: 0</span>
+        </div>
+
+        <div id="compass">
+            <div id="compass-ring">
+                <div id="compass-needle"></div>
+                <div id="compass-labels">
+                    <span class="n">N</span>
+                    <span class="s">S</span>
+                    <span class="e">E</span>
+                    <span class="w">W</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="minimap">
+            <canvas id="minimap-canvas" width="150" height="150"></canvas>
+        </div>
+
+        <div id="fly-indicator">FREE FLY MODE</div>
+
+        <div id="controls-hint">
+            WASD move · Click to look · E harvest · C craft · F toggle fly
+        </div>
+
+        <div id="inventory">
+            <h3>Materials</h3>
+            <div id="inventory-items">
+                <span id="wood-count">Wood: 0</span>
+                <span id="stone-count">Stone: 0</span>
+            </div>
+        </div>
+
+        <div id="crosshair"></div>
+
+        <div id="interaction-prompt">Press E to harvest</div>
+
+        <div id="click-prompt">Click anywhere to start exploring</div>
+
+        <div id="craft-menu">
+            <h2>Workbench</h2>
+            <div id="recipes"></div>
+            <button id="craft-close">Close</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/three@0.155.0/build/three.min.js"></script>
+    <script>
+        // ============================================
+        // LOW-POLY WORLD EXPLORER
+        // A first-person 3D world with crafting
+        // ============================================
+
+        (function() {
+            'use strict';
+
+            // Check if Three.js loaded
+            if (typeof THREE === 'undefined') {
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('error').classList.add('visible');
+                document.getElementById('error-message').textContent = 'Failed to load Three.js. Please check your internet connection and refresh.';
+                return;
+            }
+
+            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // Scene setup
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.body.appendChild(renderer.domElement);
+
+            // Sky
+            scene.background = new THREE.Color(0xff8c00);
+            scene.fog = new THREE.Fog(0xff8c00, 30, 150);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0x8899bb, 0.5);
+            scene.add(ambientLight);
+
+            const sunLight = new THREE.DirectionalLight(0xffd700, 1.0);
+            sunLight.position.set(50, 80, 30);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 1024;
+            sunLight.shadow.mapSize.height = 1024;
+            sunLight.shadow.camera.near = 10;
+            sunLight.shadow.camera.far = 200;
+            sunLight.shadow.camera.left = -80;
+            sunLight.shadow.camera.right = 80;
+            sunLight.shadow.camera.top = 80;
+            sunLight.shadow.camera.bottom = -80;
+            scene.add(sunLight);
+
+            // Hemisphere light for better ambient
+            const hemiLight = new THREE.HemisphereLight(0xff8c00, 0x4a0080, 0.3);
+            scene.add(hemiLight);
+
+            // World parameters
+            const WORLD_SIZE = 100;
+            const ISLAND_RADIUS = 40;
+
+            // Terrain heightmap generation
+            function generateHeight(x, z) {
+                const distFromCenter = Math.sqrt(x * x + z * z);
+                const normalizedDist = distFromCenter / ISLAND_RADIUS;
+
+                let height = 0;
+
+                // Base island shape (bowl)
+                height += Math.max(0, 1 - Math.pow(normalizedDist * 1.2, 2)) * 10;
+
+                // Hills using sine waves
+                height += Math.sin(x * 0.15) * Math.cos(z * 0.15) * 4;
+                height += Math.sin(x * 0.3 + 2) * Math.sin(z * 0.25) * 2;
+
+                // Rocky center
+                if (distFromCenter < 12) {
+                    height += Math.sin(x * 0.4) * Math.cos(z * 0.4) * 2;
+                }
+
+                // Beach transition
+                if (normalizedDist > 0.6 && normalizedDist < 1) {
+                    height *= Math.max(0, 1 - (normalizedDist - 0.6) * 2);
+                }
+
+                // Water
+                if (distFromCenter > ISLAND_RADIUS) {
+                    height = -3;
+                }
+
+                return height;
+            }
+
+            // Create terrain
+            const terrainGeometry = new THREE.PlaneGeometry(WORLD_SIZE * 2, WORLD_SIZE * 2, 100, 100);
+            terrainGeometry.rotateX(-Math.PI / 2);
+
+            const positions = terrainGeometry.attributes.position.array;
+            const colors = new Float32Array(positions.length);
+
+            for (let i = 0; i < positions.length; i += 3) {
+                const x = positions[i];
+                const z = positions[i + 2];
+                const height = generateHeight(x, z);
+                positions[i + 1] = height;
+
+                // Vertex colors
+                let r, g, b;
+                if (height < 0.3) {
+                    r = 0.96; g = 0.87; b = 0.70; // Sand
+                } else if (height < 2) {
+                    r = 0.76; g = 0.70; b = 0.50; // Light grass
+                } else if (height < 5) {
+                    r = 0.45; g = 0.67; b = 0.32; // Grass
+                } else {
+                    r = 0.55; g = 0.52; b = 0.48; // Rocky
+                }
+
+                colors[i] = r;
+                colors[i + 1] = g;
+                colors[i + 2] = b;
+            }
+
+            terrainGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            terrainGeometry.computeVertexNormals();
+
+            const terrainMaterial = new THREE.MeshLambertMaterial({
+                vertexColors: true,
+                flatShading: true
+            });
+
+            const terrain = new THREE.Mesh(terrainGeometry, terrainMaterial);
+            terrain.receiveShadow = true;
+            scene.add(terrain);
+
+            // Water plane
+            const waterGeometry = new THREE.PlaneGeometry(WORLD_SIZE * 4, WORLD_SIZE * 4, 30, 30);
+            waterGeometry.rotateX(-Math.PI / 2);
+            const waterMaterial = new THREE.MeshLambertMaterial({
+                color: 0x2980b9,
+                transparent: true,
+                opacity: 0.8
+            });
+            const water = new THREE.Mesh(waterGeometry, waterMaterial);
+            water.position.y = -2.5;
+            scene.add(water);
+
+            // Trees
+            const trees = [];
+
+            function createTree(x, z) {
+                const height = generateHeight(x, z);
+                if (height < 0.5 || height > 8) return null;
+
+                const group = new THREE.Group();
+
+                // Trunk
+                const trunkGeo = new THREE.CylinderGeometry(0.25, 0.4, 2, 6);
+                const trunkMat = new THREE.MeshLambertMaterial({ color: 0x8B4513, flatShading: true });
+                const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+                trunk.position.y = 1;
+                trunk.castShadow = true;
+                group.add(trunk);
+
+                // Foliage (cones stacked)
+                const foliageMat = new THREE.MeshLambertMaterial({ color: 0x228B22, flatShading: true });
+                const sizes = [[2.5, 2, 6], [2, 2.5, 5], [1.5, 2.5, 4]];
+                const heights = [2, 3.2, 4.2];
+
+                sizes.forEach((s, i) => {
+                    const cone = new THREE.ConeGeometry(s[0], s[1], s[2]);
+                    const mesh = new THREE.Mesh(cone, foliageMat);
+                    mesh.position.y = heights[i];
+                    mesh.castShadow = true;
+                    group.add(mesh);
+                });
+
+                group.position.set(x, height, z);
+                group.rotation.y = Math.random() * Math.PI * 2;
+                group.scale.setScalar(0.7 + Math.random() * 0.5);
+
+                return group;
+            }
+
+            // Place trees
+            for (let i = 0; i < 50; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 8 + Math.random() * 28;
+                const x = Math.cos(angle) * dist;
+                const z = Math.sin(angle) * dist;
+
+                let tooClose = false;
+                for (const pos of trees) {
+                    if (Math.hypot(x - pos.x, z - pos.z) < 4) {
+                        tooClose = true;
+                        break;
+                    }
+                }
+
+                if (!tooClose) {
+                    const tree = createTree(x, z);
+                    if (tree) {
+                        trees.push({ x, z, mesh: tree });
+                        scene.add(tree);
+                    }
+                }
+            }
+
+            // Workbench
+            function createWorkbench(x, z) {
+                const group = new THREE.Group();
+                const mat = new THREE.MeshLambertMaterial({ color: 0xA0522D, flatShading: true });
+
+                const base = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.4, 1.5), mat);
+                base.position.y = 0.2;
+                base.castShadow = true;
+                group.add(base);
+
+                [[-0.9, 0.3], [0.9, 0.3]].forEach(([px, py]) => {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.4, 0.2), mat);
+                    leg.position.set(px, py, 0);
+                    leg.castShadow = true;
+                    group.add(leg);
+                });
+
+                const h = generateHeight(x, z);
+                group.position.set(x, h, z);
+                return group;
+            }
+
+            const workbenchPos = { x: 8, z: -8 };
+            const workbench = createWorkbench(workbenchPos.x, workbenchPos.z);
+            scene.add(workbench);
+            workbenchPos.y = generateHeight(workbenchPos.x, workbenchPos.z);
+
+            // Stone path
+            const pathMat = new THREE.MeshLambertMaterial({ color: 0x777777, flatShading: true });
+            for (let t = 0; t < 1; t += 0.08) {
+                const x = -25 + t * 50;
+                const z = -10 + Math.sin(t * Math.PI * 3) * 6;
+                const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4 + Math.random() * 0.3, 0), pathMat);
+                stone.position.set(x, generateHeight(x, z) + 0.05, z);
+                stone.rotation.y = Math.random() * Math.PI;
+                stone.castShadow = true;
+                scene.add(stone);
+            }
+
+            // ============================================
+            // PLAYER
+            // ============================================
+
+            const player = {
+                position: new THREE.Vector3(0, 0, -20),
+                velocity: new THREE.Vector3(),
+                rotation: { x: 0, y: 0 },
+                speed: 10,
+                flyMode: false,
+                eyeHeight: 1.6
+            };
+
+            const keys = {};
+            let isPointerLocked = false;
+            let bobPhase = 0;
+
+            // Initial ground height
+            player.position.y = generateHeight(player.position.x, player.position.z);
+
+            camera.position.set(
+                player.position.x,
+                player.position.y + player.eyeHeight,
+                player.position.z
+            );
+
+            // Mouse look (non-pointer-lock alternative)
+            let isDragging = false;
+            let lastMouseX = 0;
+            let lastMouseY = 0;
+
+            document.addEventListener('keydown', e => {
+                keys[e.code] = true;
+                if (e.code === 'KeyE') tryHarvest();
+                if (e.code === 'KeyC') toggleCraftMenu();
+                if (e.code === 'KeyF') toggleFlyMode();
+            });
+
+            document.addEventListener('keyup', e => {
+                keys[e.code] = false;
+            });
+
+            // Pointer lock
+            renderer.domElement.addEventListener('click', () => {
+                if (!isPointerLocked) {
+                    renderer.domElement.requestPointerLock();
+                }
+            });
+
+            document.addEventListener('pointerlockchange', () => {
+                isPointerLocked = document.pointerLockElement === renderer.domElement;
+                document.getElementById('click-prompt').classList.toggle('hidden', isPointerLocked);
+            });
+
+            document.addEventListener('mousemove', e => {
+                if (isPointerLocked) {
+                    player.rotation.y -= e.movementX * 0.002;
+                    player.rotation.x -= e.movementY * 0.002;
+                    player.rotation.x = Math.max(-Math.PI / 2.5, Math.min(Math.PI / 2.5, player.rotation.x));
+                }
+            });
+
+            // Also support drag-to-look
+            renderer.domElement.addEventListener('mousedown', e => {
+                if (!isPointerLocked) {
+                    isDragging = true;
+                    lastMouseX = e.clientX;
+                    lastMouseY = e.clientY;
+                    document.getElementById('click-prompt').classList.add('hidden');
+                }
+            });
+
+            document.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+
+            document.addEventListener('mousemove', e => {
+                if (isDragging && !isPointerLocked) {
+                    const dx = e.clientX - lastMouseX;
+                    const dy = e.clientY - lastMouseY;
+                    player.rotation.y -= dx * 0.003;
+                    player.rotation.x -= dy * 0.003;
+                    player.rotation.x = Math.max(-Math.PI / 2.5, Math.min(Math.PI / 2.5, player.rotation.x));
+                    lastMouseX = e.clientX;
+                    lastMouseY = e.clientY;
+                }
+            });
+
+            function toggleFlyMode() {
+                player.flyMode = !player.flyMode;
+                document.getElementById('fly-indicator').classList.toggle('active', player.flyMode);
+                if (player.flyMode) {
+                    player.position.y = Math.max(player.position.y, 3);
+                }
+            }
+
+            // ============================================
+            // INVENTORY & CRAFTING
+            // ============================================
+
+            const inventory = { wood: 0, stone: 0 };
+
+            const recipes = [
+                { name: 'Torch', cost: { wood: 2 }, icon: '🔥' },
+                { name: 'Sign', cost: { wood: 3 }, icon: '🪧' },
+                { name: 'Bench', cost: { stone: 4 }, icon: '🪨' },
+                { name: 'Tower', cost: { wood: 5, stone: 2 }, icon: '🏰' },
+                { name: 'Lantern', cost: { wood: 2, stone: 1 }, icon: '💡' }
+            ];
+
+            let placedObjects = [];
+
+            function updateInventoryDisplay() {
+                document.getElementById('wood-count').textContent = `Wood: ${inventory.wood}`;
+                document.getElementById('stone-count').textContent = `Stone: ${inventory.stone}`;
+                document.getElementById('inventory-hud').textContent = `Wood: ${inventory.wood} · Stone: ${inventory.stone}`;
+                updateCraftMenu();
+            }
+
+            function updateCraftMenu() {
+                const container = document.getElementById('recipes');
+                container.innerHTML = '';
+                recipes.forEach((recipe, index) => {
+                    const canCraft = Object.entries(recipe.cost).every(([r, a]) => inventory[r] >= a);
+                    const div = document.createElement('div');
+                    div.className = `recipe ${canCraft ? '' : 'disabled'}`;
+                    div.innerHTML = `
+                        <div class="recipe-info">
+                            <div class="recipe-name">${recipe.icon} ${recipe.name}</div>
+                            <div class="recipe-cost">${Object.entries(recipe.cost).map(([r, a]) => `${a} ${r}`).join(' + ')}</div>
+                        </div>
+                    `;
+                    if (canCraft) div.onclick = () => craftItem(index);
+                    container.appendChild(div);
+                });
+            }
+
+            function toggleCraftMenu() {
+                const menu = document.getElementById('craft-menu');
+                const dist = Math.hypot(player.position.x - workbenchPos.x, player.position.z - workbenchPos.z);
+                if (dist < 6) {
+                    menu.classList.toggle('active');
+                    if (menu.classList.contains('active')) updateCraftMenu();
+                }
+            }
+
+            function craftItem(index) {
+                const recipe = recipes[index];
+                Object.entries(recipe.cost).forEach(([r, a]) => inventory[r] -= a);
+
+                const h = generateHeight(player.position.x, player.position.z);
+                let mesh;
+
+                switch(recipe.name) {
+                    case 'Torch':
+                        mesh = new THREE.Group();
+                        mesh.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.8, 6), new THREE.MeshLambertMaterial({ color: 0x8B4513 })), { position: new THREE.Vector3(0, 0.9, 0) }));
+                        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.5, 8), new THREE.MeshBasicMaterial({ color: 0xff6600 }));
+                        flame.position.y = 2.1;
+                        mesh.add(flame);
+                        break;
+                    case 'Sign':
+                        mesh = new THREE.Group();
+                        const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), new THREE.MeshLambertMaterial({ color: 0xA0522D }));
+                        post.position.y = 0.6;
+                        mesh.add(post);
+                        const board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.08), new THREE.MeshLambertMaterial({ color: 0xA0522D }));
+                        board.position.y = 1.3;
+                        mesh.add(board);
+                        break;
+                    case 'Bench':
+                        mesh = new THREE.Group();
+                        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, 0.6), new THREE.MeshLambertMaterial({ color: 0x808080 }));
+                        seat.position.y = 0.5;
+                        mesh.add(seat);
+                        [-0.6, 0.6].forEach(px => {
+                            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.4, 0.4), new THREE.MeshLambertMaterial({ color: 0x606060 }));
+                            leg.position.set(px, 0.2, 0);
+                            mesh.add(leg);
+                        });
+                        break;
+                    case 'Tower':
+                        mesh = new THREE.Group();
+                        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.6, 4, 6), new THREE.MeshLambertMaterial({ color: 0x696969 }));
+                        base.position.y = 2;
+                        mesh.add(base);
+                        const roof = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.5, 6), new THREE.MeshLambertMaterial({ color: 0x8B4513 }));
+                        roof.position.y = 4.75;
+                        mesh.add(roof);
+                        break;
+                    case 'Lantern':
+                        mesh = new THREE.Group();
+                        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 2.5, 6), new THREE.MeshLambertMaterial({ color: 0x696969 }));
+                        pole.position.y = 1.25;
+                        mesh.add(pole);
+                        const lantern = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35, 0), new THREE.MeshBasicMaterial({ color: 0xffffaa }));
+                        lantern.position.y = 2.7;
+                        mesh.add(lantern);
+                        break;
+                }
+
+                mesh.position.set(player.position.x, h, player.position.z);
+                scene.add(mesh);
+                placedObjects.push(mesh);
+                updateInventoryDisplay();
+                document.getElementById('craft-menu').classList.remove('active');
+            }
+
+            // ============================================
+            // HARVESTING
+            // ============================================
+
+            let nearestTree = null;
+
+            function tryHarvest() {
+                if (nearestTree && nearestTree.userData.harvestable) {
+                    inventory.wood += 3;
+                    scene.remove(nearestTree);
+                    const idx = trees.findIndex(t => t.mesh === nearestTree);
+                    if (idx !== -1) trees.splice(idx, 1);
+                    nearestTree = null;
+                    updateInventoryDisplay();
+                }
+            }
+
+            function checkProximity() {
+                const prompt = document.getElementById('interaction-prompt');
+                nearestTree = null;
+                let minDist = 4;
+
+                trees.forEach(t => {
+                    const dist = Math.hypot(player.position.x - t.x, player.position.z - t.z);
+                    t.mesh.userData.harvestable = false;
+                    if (dist < minDist) {
+                        minDist = dist;
+                        nearestTree = t.mesh;
+                        t.mesh.userData.harvestable = true;
+                    }
+                });
+
+                const wbDist = Math.hypot(player.position.x - workbenchPos.x, player.position.z - workbenchPos.z);
+
+                if (nearestTree) {
+                    prompt.textContent = 'Press E to harvest tree';
+                    prompt.style.display = 'block';
+                } else if (wbDist < 6) {
+                    prompt.textContent = 'Press C to open workbench';
+                    prompt.style.display = 'block';
+                } else {
+                    prompt.style.display = 'none';
+                }
+            }
+
+            // ============================================
+            // MINIMAP
+            // ============================================
+
+            const minimapCanvas = document.getElementById('minimap-canvas');
+            const minimapCtx = minimapCanvas.getContext('2d');
+
+            function updateMinimap() {
+                minimapCtx.fillStyle = '#1a0a2e';
+                minimapCtx.fillRect(0, 0, 150, 150);
+
+                const scale = 1.8;
+                const offsetX = 75 - player.position.x * scale;
+                const offsetZ = 75 - player.position.z * scale;
+
+                // Island circle
+                minimapCtx.beginPath();
+                minimapCtx.arc(75, 75, ISLAND_RADIUS * scale * 0.8, 0, Math.PI * 2);
+                minimapCtx.fillStyle = 'rgba(100, 150, 100, 0.5)';
+                minimapCtx.fill();
+
+                // Trees
+                minimapCtx.fillStyle = '#228B22';
+                trees.forEach(t => {
+                    const x = offsetX + t.x * scale;
+                    const z = offsetZ + t.z * scale;
+                    if (x > 0 && x < 150 && z > 0 && z < 150) {
+                        minimapCtx.beginPath();
+                        minimapCtx.arc(x, z, 2, 0, Math.PI * 2);
+                        minimapCtx.fill();
+                    }
+                });
+
+                // Workbench
+                minimapCtx.fillStyle = '#9b59b6';
+                minimapCtx.fillRect(offsetX + workbenchPos.x * scale - 3, offsetZ + workbenchPos.z * scale - 3, 6, 6);
+
+                // Player
+                minimapCtx.save();
+                minimapCtx.translate(75, 75);
+                minimapCtx.rotate(-player.rotation.y + Math.PI);
+                minimapCtx.beginPath();
+                minimapCtx.moveTo(0, -6);
+                minimapCtx.lineTo(-4, 6);
+                minimapCtx.lineTo(4, 6);
+                minimapCtx.closePath();
+                minimapCtx.fillStyle = '#e74c3c';
+                minimapCtx.fill();
+                minimapCtx.restore();
+            }
+
+            // ============================================
+            // COMPASS
+            // ============================================
+
+            function updateCompass() {
+                const needle = document.getElementById('compass-needle');
+                needle.style.transform = `translateX(-50%) rotate(${-player.rotation.y * (180 / Math.PI)}deg)`;
+            }
+
+            // ============================================
+            // GAME LOOP
+            // ============================================
+
+            let lastTime = performance.now();
+            let frameCount = 0;
+            let fpsTime = 0;
+
+            function update(currentTime) {
+                requestAnimationFrame(update);
+
+                const deltaTime = Math.min((currentTime - lastTime) / 1000, 0.1);
+                lastTime = currentTime;
+
+                // FPS
+                frameCount++;
+                fpsTime += deltaTime;
+                if (fpsTime >= 1) {
+                    document.getElementById('fps').textContent = `FPS: ${Math.round(frameCount / fpsTime)}`;
+                    frameCount = fpsTime = 0;
+                }
+
+                // Movement
+                const moveDir = new THREE.Vector3();
+                if (keys['KeyW']) moveDir.z -= 1;
+                if (keys['KeyS']) moveDir.z += 1;
+                if (keys['KeyA']) moveDir.x -= 1;
+                if (keys['KeyD']) moveDir.x += 1;
+
+                if (moveDir.length() > 0) {
+                    moveDir.normalize();
+                    moveDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.rotation.y);
+
+                    if (player.flyMode) {
+                        player.position.add(moveDir.clone().multiplyScalar(player.speed * deltaTime));
+                        if (keys['Space']) player.position.y += player.speed * deltaTime;
+                        if (keys['ShiftLeft']) player.position.y -= player.speed * deltaTime;
+                        player.position.y = Math.max(2, Math.min(40, player.position.y));
+                    } else {
+                        player.velocity.x += moveDir.x * player.speed * deltaTime * 8;
+                        player.velocity.z += moveDir.z * player.speed * deltaTime * 8;
+                        player.velocity.multiplyScalar(0.85);
+                        player.position.x += player.velocity.x * deltaTime;
+                        player.position.z += player.velocity.z * deltaTime;
+                    }
+
+                    // Camera bob
+                    if (!reducedMotion && !player.flyMode) {
+                        bobPhase += deltaTime * 12;
+                    }
+                }
+
+                // Boundary
+                const distFromCenter = Math.sqrt(player.position.x ** 2 + player.position.z ** 2);
+                if (distFromCenter > ISLAND_RADIUS + 8) {
+                    const angle = Math.atan2(player.position.z, player.position.x);
+                    player.position.x = Math.cos(angle) * (ISLAND_RADIUS + 8);
+                    player.position.z = Math.sin(angle) * (ISLAND_RADIUS + 8);
+                    player.velocity.multiplyScalar(-0.3);
+                }
+
+                // Ground follow
+                if (!player.flyMode) {
+                    const groundHeight = generateHeight(player.position.x, player.position.z);
+                    player.position.y = groundHeight;
+                }
+
+                // Camera update
+                camera.rotation.order = 'YXZ';
+                camera.rotation.y = player.rotation.y;
+                camera.rotation.x = player.rotation.x;
+
+                camera.position.x = player.position.x;
+                camera.position.z = player.position.z;
+
+                if (!reducedMotion && !player.flyMode && moveDir.length() > 0) {
+                    camera.position.y = player.position.y + player.eyeHeight + Math.sin(bobPhase) * 0.04;
+                } else {
+                    camera.position.y = player.position.y + player.eyeHeight;
+                }
+
+                checkProximity();
+                updateCompass();
+                updateMinimap();
+
+                // Water animation
+                if (!reducedMotion) {
+                    const wp = water.geometry.attributes.position.array;
+                    for (let i = 0; i < wp.length; i += 3) {
+                        const x = wp[i], z = wp[i + 2];
+                        wp[i + 1] = -2.5 + Math.sin(x * 0.08 + currentTime * 0.001) * 0.15 + Math.cos(z * 0.06 + currentTime * 0.0012) * 0.15;
+                    }
+                    water.geometry.attributes.position.needsUpdate = true;
+                }
+
+                renderer.render(scene, camera);
+            }
+
+            // ============================================
+            // INIT
+            // ============================================
+
+            document.getElementById('craft-close').onclick = () => {
+                document.getElementById('craft-menu').classList.remove('active');
+            };
+
+            updateInventoryDisplay();
+
+            // Hide loading, show click prompt
+            document.getElementById('loading').classList.add('hidden');
+
+            // Controls hint fade
+            if (!reducedMotion) {
+                setTimeout(() => {
+                    const hint = document.getElementById('controls-hint');
+                    if (hint) hint.style.opacity = '0';
+                }, 6000);
+            }
+
+            // Resize handler
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            requestAnimationFrame(update);
+
+        })();
+    </script>
+</body>
+</html>

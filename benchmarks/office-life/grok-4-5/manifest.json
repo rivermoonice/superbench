@@ -1,0 +1,22 @@
+{
+  "benchmark": "office-life",
+  "model": {
+    "name": "Grok 4.5",
+    "provider": "xAI",
+    "version": "4.5"
+  },
+  "run": {
+    "id": "2026-07-09-b263",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": [],
+  "size": {
+    "files": 6,
+    "bytes": 29513
+  },
+  "warnings": [
+    "Task dependency chains simplified for timing stability within 15s day.",
+    "Printer queue visualized as flash rather than multi-job queue UI."
+  ]
+}

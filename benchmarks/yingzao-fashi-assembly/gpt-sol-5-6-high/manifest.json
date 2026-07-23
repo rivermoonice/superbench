@@ -1,0 +1,25 @@
+{
+  "benchmark": "yingzao-fashi-assembly",
+  "model": {
+    "name": "GPT Sol 5.6 High",
+    "provider": "OpenAI",
+    "version": "5.6-high"
+  },
+  "run": {
+    "id": "2026-07-10-local",
+    "date": "2026-07-10"
+  },
+  "entry": "index.html",
+  "externalAssets": [
+    "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js",
+    "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/controls/OrbitControls.js",
+    "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/renderers/CSS2DRenderer.js"
+  ],
+  "size": {
+    "files": 2,
+    "bytes": 43299
+  },
+  "warnings": [
+    "No source photo was supplied. The model uses a simplified single-story Tang timber hall inspired by the Main Hall of Foguang Temple as the named reference."
+  ]
+}

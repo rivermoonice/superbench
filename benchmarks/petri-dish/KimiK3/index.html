@@ -1,0 +1,1343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080c0a">
+<title>Petri Dish — Emergent Life Simulation</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #080c0a;
+    --panel-hi: #101713;
+    --panel-lo: #0b100d;
+    --hairline: #1e2b23;
+    --hairline-soft: rgba(198, 226, 204, 0.09);
+    --btn-bg: #16211a;
+    --btn-bg-hover: #1d2c22;
+    --btn-border: #2b3d30;
+    --btn-border-hover: #405a45;
+    --ink: #e8efe6;
+    --ink-warm: #f0ebdb;
+    --muted: #8ea294;
+    --dim: #5f7264;
+    --prey: #8de26b;
+    --prey-bright: #9bff77;
+    --pred: #ff6a53;
+    --pred-bright: #ff5f49;
+    --focus: #c9f0a2;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    overflow: hidden;
+  }
+
+  button, input { font: inherit; }
+
+  .app {
+    height: 100vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 302px;
+  }
+
+  /* ---------- stage ---------- */
+
+  .stage {
+    position: relative;
+    min-width: 0;
+    background: radial-gradient(120% 120% at 50% 40%, #142019 0%, #0d130f 52%, #080c0a 100%);
+  }
+
+  #dish {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .hud { position: absolute; pointer-events: none; z-index: 3; }
+
+  .hud-tr {
+    top: 16px;
+    right: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+
+  .pill {
+    background: rgba(8, 12, 10, 0.82);
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    padding: 4px 12px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+
+  .pill b { font-weight: 600; }
+  .pill .fps-n { color: var(--ink); }
+
+  .counts { bottom: 16px; left: 16px; font-size: 12px; }
+  .counts .prey { color: var(--prey); }
+  .counts .pred { color: var(--pred); }
+  .counts .sep { color: var(--dim); }
+
+  .chart-card {
+    width: 252px;
+    padding: 10px 10px 8px;
+    background: rgba(7, 11, 9, 0.9);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+  }
+
+  .chart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0 2px 6px;
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+  }
+
+  .chart-head .lg { display: inline-flex; align-items: center; gap: 5px; letter-spacing: 0.04em; }
+
+  .dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .dot.prey { background: var(--prey); }
+  .dot.pred { background: var(--pred); }
+
+  #chartCanvas {
+    display: block;
+    width: 100%;
+    height: 118px;
+    border-radius: 6px;
+  }
+
+  /* ---------- control panel ---------- */
+
+  .panel {
+    border-left: 1px solid var(--hairline);
+    background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
+    padding: 26px 22px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .eyebrow {
+    margin: 0 0 10px;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #71856f;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--ink-warm);
+    font: 500 34px/1.05 Georgia, "Times New Roman", serif;
+    letter-spacing: 0.01em;
+  }
+
+  .intro {
+    margin: 10px 0 20px;
+    color: var(--muted);
+    font: italic 13px/1.55 Georgia, "Times New Roman", serif;
+  }
+
+  .stats {
+    margin: 0 0 18px;
+    padding: 0;
+    border-top: 1px solid var(--hairline-soft);
+  }
+
+  .stat {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 7px 1px;
+    border-bottom: 1px solid var(--hairline-soft);
+  }
+
+  .stat dt {
+    color: var(--dim);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .stat dd { margin: 0; font-size: 15px; color: var(--ink); font-weight: 600; }
+  .stat dd.prey { color: var(--prey); }
+  .stat dd.pred { color: var(--pred); }
+
+  .controls { display: grid; gap: 8px; }
+
+  button {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 11px 13px;
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: 10px;
+    color: var(--ink);
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, transform 60ms ease;
+  }
+
+  button:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); }
+  button:active { transform: translateY(1px); }
+
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  button .lbl { flex: 1; }
+
+  .badge {
+    min-width: 34px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--hairline);
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .badge.prey { color: var(--prey); }
+  .badge.pred { color: var(--pred); }
+
+  .speed { margin: 18px 0 14px; }
+
+  .speed label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 7px;
+    color: var(--dim);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .speed label b { color: var(--ink); font-size: 13px; letter-spacing: 0; }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 22px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #24352a, #35503c);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: #d6ecc9;
+    border: 1px solid #4a6449;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #24352a, #35503c);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #d6ecc9;
+    border: 1px solid #4a6449;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+  }
+
+  .ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 2px;
+    color: var(--dim);
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .reset { margin-top: 2px; }
+
+  .status {
+    min-height: 2.6em;
+    margin: 14px 1px 0;
+    color: #7d9284;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .legend {
+    margin: auto 0 0;
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline-soft);
+    color: var(--dim);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .legend p { margin: 0 0 9px; display: flex; gap: 8px; align-items: baseline; }
+  .legend .dot { position: relative; top: 1px; }
+  .legend .keys { color: #4e5f53; letter-spacing: 0.08em; margin-top: 12px; }
+
+  /* ---------- responsive ---------- */
+
+  @media (max-width: 920px) {
+    body { overflow: auto; }
+    .app { height: auto; grid-template-columns: 1fr; grid-template-rows: minmax(430px, 66vh) auto; }
+    .panel { border-left: none; border-top: 1px solid var(--hairline); }
+    .chart-card { width: min(252px, 58vw); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="stage" id="stage" aria-label="Petri dish simulation">
+    <canvas id="dish" role="img" aria-label="Animated petri dish: green prey drift and feed, red predators hunt them, food particles appear at the rim"></canvas>
+
+    <div class="hud hud-tr">
+      <div class="pill fps"><span class="fps-n" id="fps">––</span> FPS</div>
+      <div class="chart-card">
+        <div class="chart-head">
+          <span>POPULATION · 60 S</span>
+          <span class="lg" aria-hidden="true"><i class="dot prey"></i>prey<i class="dot pred"></i>pred</span>
+        </div>
+        <canvas id="chartCanvas" role="img" aria-label="Live population chart: green prey line on the left axis, red predator line on the right axis, last 60 seconds"></canvas>
+      </div>
+    </div>
+
+    <div class="hud pill counts">Prey: <b class="prey" id="hudPrey">30</b> <span class="sep">·</span> Predators: <b class="pred" id="hudPred">5</b></div>
+  </section>
+
+  <aside class="panel" aria-label="Simulation controls">
+    <p class="eyebrow">Closed ecosystem · Observation 05</p>
+    <h1>Petri Dish</h1>
+    <p class="intro">A glass world of hunter and hunted. Food drifts in from the rim; everything else is negotiation.</p>
+
+    <dl class="stats" aria-label="Current population">
+      <div class="stat"><dt>Prey</dt><dd class="prey" id="statPrey">30</dd></div>
+      <div class="stat"><dt>Predators</dt><dd class="pred" id="statPred">5</dd></div>
+      <div class="stat"><dt>Food particles</dt><dd id="statFood">0</dd></div>
+      <div class="stat"><dt>Sim time</dt><dd id="statTime">0:00</dd></div>
+    </dl>
+
+    <div class="controls">
+      <button type="button" id="btnAddPrey"><i class="dot prey" aria-hidden="true"></i><span class="lbl">Add Prey ×10</span><b class="badge prey" id="badgePrey">30</b></button>
+      <button type="button" id="btnAddPred"><i class="dot pred" aria-hidden="true"></i><span class="lbl">Add Predator ×3</span><b class="badge pred" id="badgePred">5</b></button>
+      <button type="button" id="btnPause" aria-pressed="false"><span class="lbl" id="pauseLabel">Ⅱ&ensp;Pause</span></button>
+    </div>
+
+    <div class="speed">
+      <label for="speed"><span>Sim speed</span><b id="speedVal">1×</b></label>
+      <input type="range" id="speed" min="0.25" max="4" step="0.25" value="1" aria-label="Simulation speed, from 0.25 to 4 times">
+      <div class="ticks" aria-hidden="true"><span>0.25×</span><span>1×</span><span>4×</span></div>
+    </div>
+
+    <button type="button" id="btnReset" class="reset"><span class="lbl">↺&ensp;Reset dish</span></button>
+
+    <p class="status" id="status" role="status">Dish seeded — 30 prey · 5 predators.</p>
+
+    <footer class="legend">
+      <p><i class="dot prey" aria-hidden="true"></i><span>Prey drift, flock and seek the dim food that gathers at the rim. Well-fed prey multiply.</span></p>
+      <p><i class="dot pred" aria-hidden="true"></i><span>Predators stalk prey. A fed predator multiplies; a hungry one starves.</span></p>
+      <p class="keys">SPACE — pause&ensp;·&ensp;R — reset</p>
+    </footer>
+  </aside>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= constants ================= */
+
+  const WORLD = 1000;              // simulation space: 1000 x 1000 units
+  const CX = 500, CY = 500;        // dish centre
+  const AGAR_R = 455;              // radius agents live inside
+  const TAU = Math.PI * 2;
+
+  const CELL = 60;                 // spatial grid cell size
+  const GW = Math.ceil(WORLD / CELL);
+  const NCELLS = GW * GW;
+
+  const PREY_CAP = 240;            // reproduction caps (manual adds may exceed)
+  const PRED_CAP = 40;
+  const FOOD_CAP = 150;
+
+  const SAMPLE_DT = 0.25;          // history sample interval, sim seconds
+  const HIST = 252;                // ring capacity: 60 s / 0.25 s + margin
+  const CHART_WINDOW = 60;         // seconds shown
+
+  const PREY_COL = '#8de26b';
+  const PRED_COL = '#ff6a53';
+  const PRED_HOT = '#ffd9a0';
+  const FOOD_COL = '#eef5e6';
+  const PREY_LINE = '#9bff77';
+  const PRED_LINE = '#ff5f49';
+
+  /* ================= DOM ================= */
+
+  const stage = document.getElementById('stage');
+  const dishCv = document.getElementById('dish');
+  const dctx = dishCv.getContext('2d');
+  const chartCv = document.getElementById('chartCanvas');
+  const cctx = chartCv.getContext('2d');
+
+  const el = (id) => document.getElementById(id);
+  const fpsEl = el('fps'), hudPrey = el('hudPrey'), hudPred = el('hudPred');
+  const statPrey = el('statPrey'), statPred = el('statPred'), statFood = el('statFood'), statTime = el('statTime');
+  const badgePrey = el('badgePrey'), badgePred = el('badgePred');
+  const statusEl = el('status');
+  const speedInput = el('speed'), speedVal = el('speedVal');
+  const pauseBtn = el('btnPause'), pauseLabel = el('pauseLabel');
+
+  /* ================= state ================= */
+
+  const prey = [];
+  const preds = [];
+  const food = [];
+
+  let simTime = 0;
+  let paused = false;
+  let speed = 1;
+  let spawnClock = 0;
+  let sampleClock = 0;
+  let chartClock = 1;              // draw the chart on the first frame
+
+  const histT = new Float32Array(HIST);
+  const histP = new Float32Array(HIST);
+  const histR = new Float32Array(HIST);
+  let hHead = 0;                   // ring index of oldest sample
+  let hCount = 0;
+
+  let dispMaxPrey = 30;            // eased axis maxima (no jumps)
+  let dispMaxPred = 8;
+
+  let cw = 2, ch = 2;              // device pixels
+  let dpr = 1;
+  let viewScale = 1, viewOX = 0, viewOY = 0;
+  let chartCssW = 232, chartCssH = 118;
+
+  let fpsFrames = 0;
+  let fpsClock = performance.now();
+
+  let lastHudP = -1, lastHudR = -1, lastHudF = -1;
+
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+
+  /* ================= baked dish base ================= */
+  /* Rim, agar, texture and vignette are rendered once to an offscreen
+     canvas covering 1300 world units centred on the dish. */
+
+  const baseCv = document.createElement('canvas');
+  const BASE_PX = 1600;
+  baseCv.width = BASE_PX;
+  baseCv.height = BASE_PX;
+
+  function bakeBase() {
+    const b = baseCv.getContext('2d');
+    b.translate(BASE_PX / 2, BASE_PX / 2);
+    const k = BASE_PX / 1300;
+    b.scale(k, k);
+
+    // soft shadow hugging the glass exterior
+    let g = b.createRadialGradient(0, 0, 0, 0, 0, 650);
+    g.addColorStop(0.0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.70, 'rgba(2,5,3,0.38)');
+    g.addColorStop(0.86, 'rgba(2,5,3,0.10)');
+    g.addColorStop(1.0, 'rgba(0,0,0,0)');
+    b.fillStyle = g;
+    b.fillRect(-650, -650, 1300, 1300);
+
+    // glass rim body
+    g = b.createLinearGradient(-468, -468, 468, 468);
+    g.addColorStop(0, '#243329');
+    g.addColorStop(0.5, '#141d17');
+    g.addColorStop(1, '#1d2a21');
+    b.fillStyle = g;
+    b.beginPath();
+    b.arc(0, 0, 468, 0, TAU);
+    b.fill();
+
+    // agar medium
+    g = b.createRadialGradient(-60, -80, 40, 0, 0, AGAR_R);
+    g.addColorStop(0, '#1b2820');
+    g.addColorStop(0.72, '#142019');
+    g.addColorStop(1, '#0f1712');
+    b.fillStyle = g;
+    b.beginPath();
+    b.arc(0, 0, AGAR_R, 0, TAU);
+    b.fill();
+
+    // faint etched gradation rings (lab glassware)
+    b.strokeStyle = 'rgba(207,232,212,0.035)';
+    b.lineWidth = 1;
+    for (const r of [118, 238, 358]) {
+      b.beginPath();
+      b.arc(0, 0, r, 0, TAU);
+      b.stroke();
+    }
+
+    // slow agar swirls
+    b.lineCap = 'round';
+    for (let i = 0; i < 7; i += 1) {
+      const r = rand(70, 420);
+      const a0 = rand(0, TAU);
+      b.strokeStyle = `rgba(216,239,224,${rand(0.018, 0.04)})`;
+      b.lineWidth = rand(9, 26);
+      b.beginPath();
+      b.arc(rand(-30, 30), rand(-30, 30), r, a0, a0 + rand(0.5, 1.7));
+      b.stroke();
+    }
+
+    // speckle texture
+    for (let i = 0; i < 950; i += 1) {
+      const a = Math.random() * TAU;
+      const d = Math.sqrt(Math.random()) * 450;
+      const light = Math.random() < 0.72;
+      b.fillStyle = light
+        ? `rgba(226,240,222,${rand(0.015, 0.05)})`
+        : `rgba(8,14,10,${rand(0.03, 0.08)})`;
+      const s = rand(0.6, 2.3);
+      b.fillRect(Math.cos(a) * d, Math.sin(a) * d, s, s);
+    }
+
+    // soft blotches
+    for (let i = 0; i < 16; i += 1) {
+      const a = Math.random() * TAU;
+      const d = Math.sqrt(Math.random()) * 380;
+      const x = Math.cos(a) * d, y = Math.sin(a) * d;
+      const r = rand(24, 88);
+      g = b.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(214,236,214,${rand(0.015, 0.035)})`);
+      g.addColorStop(1, 'rgba(214,236,214,0)');
+      b.fillStyle = g;
+      b.beginPath();
+      b.arc(x, y, r, 0, TAU);
+      b.fill();
+    }
+
+    // vignette toward the glass wall
+    g = b.createRadialGradient(0, 0, 250, 0, 0, AGAR_R);
+    g.addColorStop(0, 'rgba(5,9,7,0)');
+    g.addColorStop(1, 'rgba(5,9,7,0.46)');
+    b.fillStyle = g;
+    b.beginPath();
+    b.arc(0, 0, AGAR_R, 0, TAU);
+    b.fill();
+
+    // inner wall shading + top-left sheen
+    b.strokeStyle = 'rgba(0,0,0,0.32)';
+    b.lineWidth = 4;
+    b.beginPath();
+    b.arc(0, 0, AGAR_R - 2, 0, TAU);
+    b.stroke();
+
+    b.strokeStyle = 'rgba(235,255,240,0.07)';
+    b.lineWidth = 9;
+    b.beginPath();
+    b.arc(0, 0, AGAR_R - 7, -2.45, -0.72);
+    b.stroke();
+
+    // rim highlights
+    b.strokeStyle = 'rgba(230,255,238,0.13)';
+    b.lineWidth = 3;
+    b.beginPath();
+    b.arc(0, 0, 465, -2.5, -0.65);
+    b.stroke();
+
+    b.strokeStyle = 'rgba(0,0,0,0.28)';
+    b.lineWidth = 3;
+    b.beginPath();
+    b.arc(0, 0, 465, 0.7, 2.3);
+    b.stroke();
+
+    // crisp but quiet borders
+    b.strokeStyle = 'rgba(196,226,204,0.30)';
+    b.lineWidth = 2;
+    b.beginPath();
+    b.arc(0, 0, AGAR_R, 0, TAU);
+    b.stroke();
+
+    b.strokeStyle = 'rgba(196,226,204,0.12)';
+    b.lineWidth = 1.5;
+    b.beginPath();
+    b.arc(0, 0, 468, 0, TAU);
+    b.stroke();
+  }
+
+  /* ================= trail layer ================= */
+  /* Agents are stamped here every frame and the layer is faded with a
+     translucent destination-out pass, leaving soft comet trails.
+     Rendered at half resolution: the upscale softens the trails further
+     and quarter the pixels keeps software rasterization cheap. */
+
+  const TRAIL_SCALE = 0.5;
+  const trailCv = document.createElement('canvas');
+  const tctx = trailCv.getContext('2d');
+
+  /* The baked dish base is resampled once per resize into a display-sized
+     canvas so the per-frame blit is a 1:1 copy with no scaling cost. */
+
+  const dispCv = document.createElement('canvas');
+  const dispCtx = dispCv.getContext('2d');
+
+  /* ================= spatial grid ================= */
+
+  const cells = [];
+  for (let i = 0; i < NCELLS; i += 1) cells.push([]);
+
+  function rebuildGrid() {
+    for (let i = 0; i < NCELLS; i += 1) cells[i].length = 0;
+    for (let i = 0; i < prey.length; i += 1) {
+      const p = prey[i];
+      if (p.dead) continue;
+      const gx = clamp((p.x / CELL) | 0, 0, GW - 1);
+      const gy = clamp((p.y / CELL) | 0, 0, GW - 1);
+      cells[gy * GW + gx].push(p);
+    }
+  }
+
+  /* ================= agents ================= */
+
+  function dishPoint(margin) {
+    const a = Math.random() * TAU;
+    const d = Math.sqrt(Math.random()) * (AGAR_R - margin);
+    return { x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d };
+  }
+
+  function clampToDish(pt, margin) {
+    const dx = pt.x - CX, dy = pt.y - CY;
+    const d = Math.hypot(dx, dy);
+    const lim = AGAR_R - margin;
+    if (d > lim) {
+      pt.x = CX + (dx / d) * lim;
+      pt.y = CY + (dy / d) * lim;
+    }
+    return pt;
+  }
+
+  function makePrey(x, y) {
+    return { x, y, vx: rand(-30, 30), vy: rand(-30, 30), e: rand(5, 9), dead: false };
+  }
+
+  function makePred(x, y) {
+    return { x, y, vx: rand(-24, 24), vy: rand(-24, 24), e: rand(13, 18), dead: false };
+  }
+
+  function addPrey(n) {
+    const c = dishPoint(60);
+    for (let i = 0; i < n; i += 1) {
+      const pt = clampToDish({ x: c.x + rand(-24, 24), y: c.y + rand(-24, 24) }, 14);
+      prey.push(makePrey(pt.x, pt.y));
+    }
+  }
+
+  function addPred(n) {
+    const c = dishPoint(70);
+    for (let i = 0; i < n; i += 1) {
+      const pt = clampToDish({ x: c.x + rand(-20, 20), y: c.y + rand(-20, 20) }, 20);
+      preds.push(makePred(pt.x, pt.y));
+    }
+  }
+
+  function spawnEdgeFood() {
+    const a = Math.random() * TAU;
+    const r = AGAR_R - rand(9, 20);
+    const life = rand(35, 65);
+    food.push({ x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r, life, max: life, dead: false });
+  }
+
+  function bounce(a, radius) {
+    const dx = a.x - CX, dy = a.y - CY;
+    const d = Math.hypot(dx, dy);
+    const lim = AGAR_R - radius;
+    if (d > lim && d > 0) {
+      const nx = dx / d, ny = dy / d;
+      a.x = CX + nx * lim;
+      a.y = CY + ny * lim;
+      const ov = a.vx * nx + a.vy * ny;
+      if (ov > 0) {
+        a.vx -= 2 * ov * nx;
+        a.vy -= 2 * ov * ny;
+      }
+    }
+  }
+
+  function updatePrey(dt) {
+    const damp = Math.exp(-1.15 * dt);
+    const senseFood = 190 * 190;
+    const flockR2 = 55 * 55;
+    const sepR2 = 15 * 15;
+    const fleeR2 = 80 * 80;
+
+    for (let i = 0; i < prey.length; i += 1) {
+      const p = prey[i];
+      if (p.dead) continue;
+
+      let ax = (Math.random() - 0.5) * 320;
+      let ay = (Math.random() - 0.5) * 320;
+
+      // seek nearest food
+      let best = null, bd = senseFood;
+      for (let f = 0; f < food.length; f += 1) {
+        const m = food[f];
+        if (m.dead) continue;
+        const dx = m.x - p.x, dy = m.y - p.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bd) { bd = d2; best = m; }
+      }
+      if (best) {
+        const d = Math.sqrt(bd) || 1;
+        const dx = best.x - p.x, dy = best.y - p.y;
+        ax += (dx / d) * 430;
+        ay += (dy / d) * 430;
+        if (bd < 81 && !best.dead) {
+          best.dead = true;
+          p.e += 3.4;
+        }
+      }
+
+      // flock with nearby prey (grid, 3x3 cells)
+      const gx = clamp((p.x / CELL) | 0, 0, GW - 1);
+      const gy = clamp((p.y / CELL) | 0, 0, GW - 1);
+      let cnt = 0, cX = 0, cY = 0, sX = 0, sY = 0;
+      for (let yy = Math.max(0, gy - 1); yy <= Math.min(GW - 1, gy + 1); yy += 1) {
+        for (let xx = Math.max(0, gx - 1); xx <= Math.min(GW - 1, gx + 1); xx += 1) {
+          const cell = cells[yy * GW + xx];
+          for (let k = 0; k < cell.length; k += 1) {
+            const q = cell[k];
+            if (q === p || q.dead) continue;
+            const dx = q.x - p.x, dy = q.y - p.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < flockR2) {
+              cX += q.x; cY += q.y; cnt += 1;
+              if (d2 < sepR2 && d2 > 0.01) {
+                const d = Math.sqrt(d2);
+                sX -= (dx / d) * (15 - d);
+                sY -= (dy / d) * (15 - d);
+              }
+            }
+          }
+        }
+      }
+      if (cnt > 0) {
+        ax += ((cX / cnt) - p.x) * 1.6 + sX * 28;
+        ay += ((cY / cnt) - p.y) * 1.6 + sY * 28;
+      }
+
+      // flee predators
+      for (let j = 0; j < preds.length; j += 1) {
+        const pr = preds[j];
+        if (pr.dead) continue;
+        const dx = p.x - pr.x, dy = p.y - pr.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < fleeR2 && d2 > 0.01) {
+          const d = Math.sqrt(d2);
+          const w = (80 - d) / 80;
+          ax += (dx / d) * 430 * w;
+          ay += (dy / d) * 430 * w;
+        }
+      }
+
+      p.vx = (p.vx + ax * dt) * damp;
+      p.vy = (p.vy + ay * dt) * damp;
+      const sp = Math.hypot(p.vx, p.vy);
+      if (sp > 68) { p.vx *= 68 / sp; p.vy *= 68 / sp; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      bounce(p, 3.6);
+
+      p.e -= 0.35 * dt;
+      if (p.e <= 0) { p.dead = true; continue; }
+
+      if (p.e > 10.5 && prey.length < PREY_CAP) {
+        p.e -= 4.6;
+        const child = makePrey(p.x + rand(-8, 8), p.y + rand(-8, 8));
+        child.e = 4;
+        prey.push(child);
+      }
+    }
+  }
+
+  function updatePreds(dt) {
+    const damp = Math.exp(-0.9 * dt);
+    const sense = 260;
+    const ring = Math.ceil(sense / CELL);
+    const eatR2 = 12.6 * 12.6;
+
+    for (let i = 0; i < preds.length; i += 1) {
+      const pr = preds[i];
+      if (pr.dead) continue;
+
+      let ax = (Math.random() - 0.5) * 260;
+      let ay = (Math.random() - 0.5) * 260;
+
+      // hunt nearest prey via grid
+      const gx = clamp((pr.x / CELL) | 0, 0, GW - 1);
+      const gy = clamp((pr.y / CELL) | 0, 0, GW - 1);
+      let best = null, bd = sense * sense;
+      const x0 = Math.max(0, gx - ring), x1 = Math.min(GW - 1, gx + ring);
+      const y0 = Math.max(0, gy - ring), y1 = Math.min(GW - 1, gy + ring);
+      for (let yy = y0; yy <= y1; yy += 1) {
+        for (let xx = x0; xx <= x1; xx += 1) {
+          const cell = cells[yy * GW + xx];
+          for (let k = 0; k < cell.length; k += 1) {
+            const q = cell[k];
+            if (q.dead) continue;
+            const dx = q.x - pr.x, dy = q.y - pr.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < bd) { bd = d2; best = q; }
+          }
+        }
+      }
+      if (best) {
+        const d = Math.sqrt(bd) || 1;
+        ax += ((best.x - pr.x) / d) * 470;
+        ay += ((best.y - pr.y) / d) * 470;
+      } else {
+        // no prey near: drift back toward the middle
+        const dx = CX - pr.x, dy = CY - pr.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 380) {
+          ax += (dx / d) * 130;
+          ay += (dy / d) * 130;
+        }
+      }
+
+      pr.vx = (pr.vx + ax * dt) * damp;
+      pr.vy = (pr.vy + ay * dt) * damp;
+      const sp = Math.hypot(pr.vx, pr.vy);
+      if (sp > 76) { pr.vx *= 76 / sp; pr.vy *= 76 / sp; }
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+      bounce(pr, 6.8);
+
+      pr.e -= 0.75 * dt;
+
+      // eat on contact (3x3 cells around the predator)
+      let ate = false;
+      for (let yy = Math.max(0, gy - 1); yy <= Math.min(GW - 1, gy + 1) && !ate; yy += 1) {
+        for (let xx = Math.max(0, gx - 1); xx <= Math.min(GW - 1, gx + 1) && !ate; xx += 1) {
+          const cell = cells[yy * GW + xx];
+          for (let k = 0; k < cell.length; k += 1) {
+            const q = cell[k];
+            if (q.dead) continue;
+            const dx = q.x - pr.x, dy = q.y - pr.y;
+            if (dx * dx + dy * dy < eatR2) {
+              q.dead = true;
+              pr.e += 8;
+              ate = true;
+              break;
+            }
+          }
+        }
+      }
+
+      if (pr.e <= 0) { pr.dead = true; continue; }
+
+      if (pr.e >= 26 && preds.length < PRED_CAP) {
+        pr.e -= 11;
+        const child = makePred(pr.x + rand(-12, 12), pr.y + rand(-12, 12));
+        child.e = 8;
+        preds.push(child);
+      }
+    }
+  }
+
+  function compact(arr) {
+    let w = 0;
+    for (let r = 0; r < arr.length; r += 1) {
+      if (!arr[r].dead) { arr[w] = arr[r]; w += 1; }
+    }
+    arr.length = w;
+  }
+
+  function update(dt) {
+    simTime += dt;
+
+    // food enters at the rim
+    spawnClock += dt;
+    while (spawnClock >= 0.1) {
+      spawnClock -= 0.1;
+      if (food.length < FOOD_CAP) spawnEdgeFood();
+    }
+    for (let i = 0; i < food.length; i += 1) {
+      const m = food[i];
+      m.life -= dt;
+      if (m.life <= 0) m.dead = true;
+    }
+
+    rebuildGrid();
+    updatePrey(dt);
+    updatePreds(dt);
+    compact(prey);
+    compact(preds);
+    compact(food);
+
+    // population history
+    sampleClock += dt;
+    if (sampleClock >= SAMPLE_DT) {
+      sampleClock -= SAMPLE_DT;
+      const w = (hHead + hCount) % HIST;
+      histT[w] = simTime;
+      histP[w] = prey.length;
+      histR[w] = preds.length;
+      if (hCount < HIST) hCount += 1;
+      else hHead = (hHead + 1) % HIST;
+    }
+  }
+
+  /* ================= rendering ================= */
+
+  function stampTrails() {
+    tctx.setTransform(viewScale * TRAIL_SCALE, 0, 0, viewScale * TRAIL_SCALE, viewOX * TRAIL_SCALE, viewOY * TRAIL_SCALE);
+    tctx.globalAlpha = 0.42;
+    tctx.fillStyle = PREY_COL;
+    tctx.beginPath();
+    for (let i = 0; i < prey.length; i += 1) {
+      const p = prey[i];
+      tctx.moveTo(p.x + 2.7, p.y);
+      tctx.arc(p.x, p.y, 2.7, 0, TAU);
+    }
+    tctx.fill();
+    tctx.fillStyle = PRED_COL;
+    tctx.beginPath();
+    for (let i = 0; i < preds.length; i += 1) {
+      const p = preds[i];
+      tctx.moveTo(p.x + 5.2, p.y);
+      tctx.arc(p.x, p.y, 5.2, 0, TAU);
+    }
+    tctx.fill();
+    tctx.globalAlpha = 1;
+  }
+
+  function render(rdt) {
+    if (!paused) {
+      // translucent frame fade of the trail layer
+      tctx.setTransform(1, 0, 0, 1, 0, 0);
+      tctx.globalCompositeOperation = 'destination-out';
+      tctx.globalAlpha = 1 - Math.pow(1 - 0.13, rdt * 60);
+      tctx.fillStyle = '#000';
+      tctx.fillRect(0, 0, trailCv.width, trailCv.height);
+      tctx.globalCompositeOperation = 'source-over';
+      tctx.globalAlpha = 1;
+      stampTrails();
+    }
+
+    dctx.setTransform(1, 0, 0, 1, 0, 0);
+    dctx.clearRect(0, 0, cw, ch);
+
+    // baked dish (rim, agar, texture, vignette) pre-scaled to the display
+    dctx.drawImage(dispCv, 0, 0);
+
+    dctx.setTransform(viewScale, 0, 0, viewScale, viewOX, viewOY);
+
+    // No clip path is needed: agent centres are kept inside the agar and
+    // the widest halo (12 world units) still lands within the 468 rim.
+    // trails (half-res canvas mapped into world space; upscale = softer)
+    dctx.drawImage(
+      trailCv, 0, 0, trailCv.width, trailCv.height,
+      -viewOX / viewScale, -viewOY / viewScale, cw / viewScale, ch / viewScale
+    );
+
+    // food: tiny dim white dots
+    dctx.fillStyle = FOOD_COL;
+    for (let i = 0; i < food.length; i += 1) {
+      const m = food[i];
+      const fadeIn = (m.max - m.life) / 1.5;
+      const fadeOut = m.life / 5;
+      dctx.globalAlpha = 0.1 + 0.36 * clamp(Math.min(fadeIn, fadeOut), 0, 1);
+      dctx.beginPath();
+      dctx.arc(m.x, m.y, 1.7, 0, TAU);
+      dctx.fill();
+    }
+    dctx.globalAlpha = 1;
+
+    // prey: halo batch + core batch
+    dctx.fillStyle = PREY_COL;
+    dctx.globalAlpha = 0.13;
+    dctx.beginPath();
+    for (let i = 0; i < prey.length; i += 1) {
+      const p = prey[i];
+      dctx.moveTo(p.x + 7, p.y);
+      dctx.arc(p.x, p.y, 7, 0, TAU);
+    }
+    dctx.fill();
+    dctx.globalAlpha = 0.95;
+    dctx.beginPath();
+    for (let i = 0; i < prey.length; i += 1) {
+      const p = prey[i];
+      dctx.moveTo(p.x + 3.4, p.y);
+      dctx.arc(p.x, p.y, 3.4, 0, TAU);
+    }
+    dctx.fill();
+
+    // predators: halo, core, hot centre aimed along velocity
+    dctx.fillStyle = PRED_COL;
+    dctx.globalAlpha = 0.14;
+    dctx.beginPath();
+    for (let i = 0; i < preds.length; i += 1) {
+      const p = preds[i];
+      dctx.moveTo(p.x + 12, p.y);
+      dctx.arc(p.x, p.y, 12, 0, TAU);
+    }
+    dctx.fill();
+    dctx.globalAlpha = 0.96;
+    dctx.beginPath();
+    for (let i = 0; i < preds.length; i += 1) {
+      const p = preds[i];
+      dctx.moveTo(p.x + 6.6, p.y);
+      dctx.arc(p.x, p.y, 6.6, 0, TAU);
+    }
+    dctx.fill();
+    dctx.fillStyle = PRED_HOT;
+    dctx.globalAlpha = 0.9;
+    dctx.beginPath();
+    for (let i = 0; i < preds.length; i += 1) {
+      const p = preds[i];
+      const sp = Math.hypot(p.vx, p.vy) || 1;
+      const x = p.x + (p.vx / sp) * 2.4;
+      const y = p.y + (p.vy / sp) * 2.4;
+      dctx.moveTo(x + 2, y);
+      dctx.arc(x, y, 2, 0, TAU);
+    }
+    dctx.fill();
+    dctx.globalAlpha = 1;
+  }
+
+  /* ================= chart ================= */
+
+  function chartLine(color, values, max, liveVal) {
+    const padL = 26, padR = 26, padT = 9, padB = 7;
+    const plotW = chartCssW - padL - padR;
+    const plotH = chartCssH - padT - padB;
+    const t1 = simTime;
+    const t0 = Math.max(0, t1 - CHART_WINDOW);
+
+    cctx.strokeStyle = color;
+    cctx.lineJoin = 'round';
+    cctx.lineCap = 'round';
+
+    // two passes: soft glow, then the bright line
+    for (let pass = 0; pass < 2; pass += 1) {
+      cctx.globalAlpha = pass === 0 ? 0.16 : 0.95;
+      cctx.lineWidth = pass === 0 ? 4.5 : 1.8;
+      cctx.beginPath();
+      let started = false;
+      let prevX = 0, prevY = 0;
+      for (let i = 0; i < hCount; i += 1) {
+        const idx = (hHead + i) % HIST;
+        const t = histT[idx];
+        if (t < t0 - 0.001) continue;
+        const x = padL + ((t - t0) / CHART_WINDOW) * plotW;
+        const y = padT + plotH - (values[idx] / max) * plotH;
+        if (!started) {
+          cctx.moveTo(x, y);
+          started = true;
+        } else {
+          const mx = (prevX + x) / 2;
+          cctx.quadraticCurveTo(prevX, prevY, mx, (prevY + y) / 2);
+        }
+        prevX = x;
+        prevY = y;
+      }
+      if (started && !paused) {
+        // live tail: interpolate toward the counts right now
+        const a = clamp(sampleClock / SAMPLE_DT, 0, 1);
+        const lastIdx = (hHead + hCount - 1) % HIST;
+        const tail = hCount > 0 ? values[lastIdx] + (liveVal - values[lastIdx]) * a : liveVal;
+        const x = padL + ((t1 - t0) / CHART_WINDOW) * plotW;
+        const y = padT + plotH - (tail / max) * plotH;
+        const mx = (prevX + x) / 2;
+        cctx.quadraticCurveTo(prevX, prevY, mx, (prevY + y) / 2);
+        cctx.lineTo(x, y);
+      }
+      if (started) cctx.stroke();
+    }
+    cctx.globalAlpha = 1;
+  }
+
+  function drawChart() {
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cctx.clearRect(0, 0, chartCssW, chartCssH);
+    cctx.fillStyle = '#080d0a';
+    cctx.fillRect(0, 0, chartCssW, chartCssH);
+
+    const padT = 9, padB = 7;
+    const plotH = chartCssH - padT - padB;
+
+    // horizontal gridlines
+    cctx.strokeStyle = 'rgba(190,220,200,0.08)';
+    cctx.lineWidth = 1;
+    for (let r = 1; r <= 3; r += 1) {
+      const y = padT + (plotH * r) / 4;
+      cctx.beginPath();
+      cctx.moveTo(20, y);
+      cctx.lineTo(chartCssW - 20, y);
+      cctx.stroke();
+    }
+
+    // axis maxima: fast up, slow down, never jumpy
+    let maxP = 0, maxR = 0;
+    const t0 = Math.max(0, simTime - CHART_WINDOW);
+    for (let i = 0; i < hCount; i += 1) {
+      const idx = (hHead + i) % HIST;
+      if (histT[idx] < t0) continue;
+      if (histP[idx] > maxP) maxP = histP[idx];
+      if (histR[idx] > maxR) maxR = histR[idx];
+    }
+    const tgtP = Math.max(30, maxP * 1.08);
+    const tgtR = Math.max(8, maxR * 1.12);
+    dispMaxPrey += (tgtP - dispMaxPrey) * (tgtP > dispMaxPrey ? 0.25 : 0.012);
+    dispMaxPred += (tgtR - dispMaxPred) * (tgtR > dispMaxPred ? 0.25 : 0.012);
+
+    chartLine(PREY_LINE, histP, dispMaxPrey, prey.length);
+    chartLine(PRED_LINE, histR, dispMaxPred, preds.length);
+
+    // dual axes: prey left, predators right
+    cctx.font = '9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    cctx.textBaseline = 'alphabetic';
+    cctx.fillStyle = 'rgba(155,255,119,0.75)';
+    cctx.textAlign = 'left';
+    cctx.fillText(String(Math.round(dispMaxPrey)), 4, padT + 7);
+    cctx.fillStyle = 'rgba(255,95,73,0.75)';
+    cctx.textAlign = 'right';
+    cctx.fillText(String(Math.round(dispMaxPred)), chartCssW - 4, padT + 7);
+    cctx.fillStyle = 'rgba(142,162,148,0.55)';
+    cctx.textAlign = 'left';
+    cctx.fillText('0', 4, chartCssH - 3);
+    cctx.textAlign = 'right';
+    cctx.fillText('0', chartCssW - 4, chartCssH - 3);
+  }
+
+  /* ================= HUD ================= */
+
+  function updateHud() {
+    const p = prey.length, r = preds.length, f = food.length;
+    if (p !== lastHudP || r !== lastHudR || f !== lastHudF) {
+      lastHudP = p; lastHudR = r; lastHudF = f;
+      hudPrey.textContent = p;
+      hudPred.textContent = r;
+      statPrey.textContent = p;
+      statPred.textContent = r;
+      statFood.textContent = f;
+      badgePrey.textContent = p;
+      badgePred.textContent = r;
+      if (p === 0 && r === 0) {
+        statusEl.textContent = 'The dish is barren — add life or reset.';
+      }
+    }
+  }
+
+  function fmtTime(t) {
+    const m = Math.floor(t / 60);
+    const s = Math.floor(t % 60);
+    return m + ':' + String(s).padStart(2, '0');
+  }
+
+  /* ================= controls ================= */
+
+  function setPaused(v) {
+    paused = v;
+    pauseBtn.setAttribute('aria-pressed', String(paused));
+    pauseLabel.innerHTML = paused ? '▶&ensp;Resume' : 'Ⅱ&ensp;Pause';
+    statusEl.textContent = paused ? 'Simulation paused.' : 'Simulation running.';
+    if (paused) drawChart();
+  }
+
+  el('btnAddPrey').addEventListener('click', () => {
+    addPrey(10);
+    updateHud();
+    statusEl.textContent = `Introduced 10 prey — ${prey.length} now in the dish.`;
+  });
+
+  el('btnAddPred').addEventListener('click', () => {
+    addPred(3);
+    updateHud();
+    statusEl.textContent = `Introduced 3 predators — ${preds.length} now hunting.`;
+  });
+
+  pauseBtn.addEventListener('click', () => setPaused(!paused));
+
+  speedInput.addEventListener('input', () => {
+    speed = parseFloat(speedInput.value);
+    speedVal.textContent = String(speed) + '×';
+  });
+
+  function reset() {
+    prey.length = 0;
+    preds.length = 0;
+    food.length = 0;
+    simTime = 0;
+    spawnClock = 0;
+    sampleClock = 0;
+    hHead = 0;
+    hCount = 0;
+    dispMaxPrey = 30;
+    dispMaxPred = 8;
+    addPrey(30);
+    addPred(5);
+    for (let i = 0; i < 40; i += 1) {
+      const pt = dishPoint(14);
+      const life = rand(25, 60);
+      food.push({ x: pt.x, y: pt.y, life, max: life, dead: false });
+    }
+    // seed the first chart sample
+    histT[0] = 0;
+    histP[0] = prey.length;
+    histR[0] = preds.length;
+    hCount = 1;
+    // clear trails
+    tctx.setTransform(1, 0, 0, 1, 0, 0);
+    tctx.clearRect(0, 0, trailCv.width, trailCv.height);
+    statTime.textContent = fmtTime(0);
+    updateHud();
+    drawChart();
+    render(0.016);   // repaint even while paused so no stale frame persists
+    statusEl.textContent = 'Dish reset — 30 prey · 5 predators.';
+  }
+
+  el('btnReset').addEventListener('click', reset);
+
+  window.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'BUTTON')) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      setPaused(!paused);
+    } else if (e.code === 'KeyR') {
+      reset();
+    }
+  });
+
+  /* ================= sizing ================= */
+
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    cw = Math.max(2, Math.round(rect.width * dpr));
+    ch = Math.max(2, Math.round(rect.height * dpr));
+    dishCv.width = cw;
+    dishCv.height = ch;
+    trailCv.width = Math.max(1, Math.round(cw * TRAIL_SCALE));
+    trailCv.height = Math.max(1, Math.round(ch * TRAIL_SCALE));
+    viewScale = Math.min(cw, ch) / WORLD;
+    viewOX = (cw - WORLD * viewScale) / 2;
+    viewOY = (ch - WORLD * viewScale) / 2;
+
+    // resample the baked dish base once for this size
+    dispCv.width = cw;
+    dispCv.height = ch;
+    dispCtx.setTransform(viewScale, 0, 0, viewScale, viewOX, viewOY);
+    dispCtx.drawImage(baseCv, CX - 650, CY - 650, 1300, 1300);
+
+    const cr = chartCv.getBoundingClientRect();
+    chartCssW = Math.max(80, cr.width);
+    chartCssH = Math.max(60, cr.height);
+    chartCv.width = Math.round(chartCssW * dpr);
+    chartCv.height = Math.round(chartCssH * dpr);
+
+    render(0.016);
+    drawChart();
+  }
+
+  if (window.ResizeObserver) {
+    new ResizeObserver(resize).observe(stage);
+  } else {
+    window.addEventListener('resize', resize);
+  }
+
+  /* ================= main loop ================= */
+
+  let last = performance.now();
+
+  function frame(now) {
+    let el1 = (now - last) / 1000;
+    last = now;
+    if (el1 > 0.05) el1 = 0.05;
+    if (el1 < 0) el1 = 0;
+
+    fpsFrames += 1;
+    if (now - fpsClock >= 1000) {
+      fpsEl.textContent = String(Math.round((fpsFrames * 1000) / (now - fpsClock)));
+      statTime.textContent = fmtTime(simTime);
+      fpsFrames = 0;
+      fpsClock = now;
+    }
+
+    const reduced = motionQuery.matches;
+    if (!paused) {
+      const dt = el1 * speed * (reduced ? 0.5 : 1);
+      if (dt > 0) update(dt);
+
+      render(el1);
+
+      // the chart redraws every frame, or every 500 ms under reduced motion
+      chartClock += el1;
+      if (reduced ? chartClock >= 0.5 : true) {
+        drawChart();
+        chartClock = 0;
+      }
+    }
+    // while paused the last rendered frame persists on the canvas;
+    // nothing is redrawn until resume, resize or reset
+
+    updateHud();
+    requestAnimationFrame(frame);
+  }
+
+  /* ================= boot ================= */
+
+  bakeBase();
+  resize();
+  reset();
+  statusEl.textContent = 'Dish seeded — 30 prey · 5 predators.';
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

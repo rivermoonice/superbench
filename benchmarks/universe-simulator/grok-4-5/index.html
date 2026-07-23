@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cosmos — Solar System Simulation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="./assets/index-CsYQ0Dp4.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CLYBNN3B.css">
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="canvas"></canvas>
+
+      <!-- Top bar -->
+      <header class="hud-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"></div>
+          <div class="brand-text">
+            <span class="brand-name">COSMOS</span>
+            <span class="brand-sub">Solar System Simulator</span>
+          </div>
+        </div>
+        <div class="sim-clock">
+          <span class="clock-label">Simulation Date</span>
+          <span id="sim-date" class="clock-value">Jan 1, 2024</span>
+        </div>
+        <div class="status-pills">
+          <span class="pill" id="fps-pill">60 FPS</span>
+          <span class="pill pill-accent" id="speed-pill">1×</span>
+        </div>
+      </header>
+
+      <!-- Left panel: focus & info -->
+      <aside class="hud-panel hud-left">
+        <div class="panel-section">
+          <h2 class="panel-title">Focus Target</h2>
+          <div class="focus-grid" id="focus-grid">
+            <!-- filled by JS -->
+          </div>
+        </div>
+
+        <div class="panel-section" id="body-info">
+          <h2 class="panel-title">Selected Body</h2>
+          <div class="body-card">
+            <div class="body-swatch" id="body-swatch"></div>
+            <div class="body-meta">
+              <h3 id="body-name">Sol</h3>
+              <p id="body-type" class="muted">Star · G2V</p>
+            </div>
+          </div>
+          <dl class="stats" id="body-stats">
+            <!-- filled by JS -->
+          </dl>
+        </div>
+      </aside>
+
+      <!-- Right panel: controls -->
+      <aside class="hud-panel hud-right">
+        <div class="panel-section">
+          <h2 class="panel-title">Time Control</h2>
+          <div class="time-controls">
+            <button type="button" class="btn btn-icon" id="btn-slower" title="Slower">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M11 19l-7-7 7-7M18 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <button type="button" class="btn btn-icon btn-primary" id="btn-pause" title="Pause / Play">
+              <svg id="icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+              <svg id="icon-play" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </button>
+            <button type="button" class="btn btn-icon" id="btn-faster" title="Faster">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M13 5l7 7-7 7M6 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="slider-block">
+            <div class="slider-header">
+              <label for="speed-slider">Time Scale</label>
+              <span id="speed-label" class="mono">1 day / sec</span>
+            </div>
+            <input type="range" id="speed-slider" min="0" max="100" value="30" />
+            <div class="speed-presets">
+              <button type="button" class="chip" data-speed="0.1">Real</button>
+              <button type="button" class="chip active" data-speed="1">1 d/s</button>
+              <button type="button" class="chip" data-speed="7">1 w/s</button>
+              <button type="button" class="chip" data-speed="30">1 mo/s</button>
+              <button type="button" class="chip" data-speed="365">1 y/s</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h2 class="panel-title">Display</h2>
+          <div class="toggles">
+            <label class="toggle">
+              <input type="checkbox" id="toggle-orbits" checked />
+              <span class="toggle-ui"></span>
+              <span>Orbit paths</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-labels" checked />
+              <span class="toggle-ui"></span>
+              <span>Labels</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-trails" />
+              <span class="toggle-ui"></span>
+              <span>Motion trails</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-stars" checked />
+              <span class="toggle-ui"></span>
+              <span>Starfield</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-heliocentric" checked />
+              <span class="toggle-ui"></span>
+              <span>Heliocentric view</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h2 class="panel-title">Camera</h2>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" id="btn-reset-cam">Reset view</button>
+            <button type="button" class="btn btn-sm" id="btn-top-view">Top-down</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Bottom help -->
+      <footer class="hud-bottom">
+        <div class="hints">
+          <span><kbd>Drag</kbd> orbit</span>
+          <span><kbd>Scroll</kbd> zoom</span>
+          <span><kbd>Right-drag</kbd> pan</span>
+          <span><kbd>Space</kbd> pause</span>
+          <span><kbd>1–9</kbd> focus body</span>
+          <span><kbd>[ ]</kbd> time speed</span>
+        </div>
+      </footer>
+
+      <!-- Loading -->
+      <div id="loader" class="loader">
+        <div class="loader-inner">
+          <div class="loader-orbit">
+            <div class="loader-sun"></div>
+            <div class="loader-planet"></div>
+          </div>
+          <p>Initializing universe…</p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

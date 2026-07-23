@@ -1,0 +1,16 @@
+{
+  "benchmark": "low-poly-world",
+  "model": {
+    "name": "claude-fable-5",
+    "provider": "Cursor",
+    "version": "1.0"
+  },
+  "run": {
+    "id": "2026-07-09-0001",
+    "date": "2026-07-09"
+  },
+  "entry": "index.html",
+  "externalAssets": ["https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"],
+  "size": { "files": 6, "bytes": 22118 },
+  "warnings": ["Single HTML with inline terrain generation", "Simplified collision detection using raycasting"]
+}

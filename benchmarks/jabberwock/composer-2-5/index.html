@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jabberwock — A 3D Game in Verse</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="world"></canvas>
+  <div id="hud" class="hud">
+    <div class="hud-panel top-right"><div id="verse" class="verse"></div><div id="fps" class="hud-value">FPS --</div></div>
+    <div class="hud-panel bottom-left"><div id="hint" class="hint">WASD move · drag look · click to strike · reach the Tumtum tree</div></div>
+  </div>
+  <div id="menu" class="overlay hidden">
+    <div class="modal">
+      <h2 id="menu-title">Jabberwock</h2>
+      <div id="menu-body" class="menu-body"></div>
+      <button id="menu-action" class="item">Continue</button>
+    </div>
+  </div>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

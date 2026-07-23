@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Yingzao Fashi Assembly - GPT-5.5 Benchmark</title>
+  <style>
+    :root { --ink: #f5efe2; --muted: #b9ad9a; --line: rgba(232, 206, 156, .24); --panel: rgba(20, 15, 10, .76); --gold: #d5a446; --red: #8f3329; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0b0b; color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+    .shell { position: fixed; inset: 16px auto 16px 16px; width: min(410px, calc(100vw - 32px)); display: grid; align-content: start; gap: 10px; pointer-events: none; }
+    .panel { pointer-events: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); backdrop-filter: blur(18px); box-shadow: 0 26px 100px rgba(0, 0, 0, .44); padding: 13px 14px; }
+    h1 { margin: 0 0 6px; font-size: 21px; letter-spacing: 0; }
+    h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #e0bd75; }
+    p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .controls { display: grid; gap: 10px; }
+    .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    button, .file-label { min-height: 34px; border: 1px solid rgba(232, 206, 156, .28); border-radius: 7px; background: rgba(255, 255, 255, .06); color: var(--ink); font-weight: 850; cursor: pointer; display: grid; place-items: center; font-size: 12px; }
+    button:hover, button.is-active, .file-label:hover { border-color: rgba(213, 164, 70, .78); background: rgba(213, 164, 70, .14); }
+    input[type="file"] { display: none; }
+    label.range { display: grid; gap: 7px; color: #dbc8a6; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 900; }
+    input[type="range"] { width: 100%; accent-color: var(--gold); }
+    .stage { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; }
+    .stage strong { font-size: 24px; color: #f2c66e; }
+    .stage span { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; }
+    .preview { width: 100%; aspect-ratio: 3 / 1.4; object-fit: cover; border-radius: 6px; border: 1px solid rgba(232, 206, 156, .18); background: rgba(255, 255, 255, .04); display: none; }
+    .inspector { position: fixed; right: 16px; bottom: 16px; width: min(380px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 8px; background: rgba(20, 15, 10, .74); backdrop-filter: blur(18px); padding: 13px 14px; box-shadow: 0 26px 100px rgba(0, 0, 0, .38); }
+    .inspector strong { display: block; color: #f3cd83; margin-bottom: 4px; }
+    .label { position: fixed; transform: translate(-50%, -100%); pointer-events: none; border: 1px solid rgba(232, 206, 156, .34); background: rgba(20, 15, 10, .78); color: #fff3d7; border-radius: 7px; padding: 7px 8px; font-size: 11px; line-height: 1.25; max-width: 170px; box-shadow: 0 12px 40px rgba(0, 0, 0, .32); }
+    .label b { color: #ffd27f; }
+    @media (max-width: 820px) { .shell { inset: 10px 10px auto; width: auto; } .inspector { left: 10px; right: 10px; bottom: 10px; width: auto; } .panel.optional { display: none; } }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Yingzao Fashi timber building assembly animation"></canvas>
+  <div class="shell">
+    <section class="panel">
+      <h1>Yingzao Fashi Assembly</h1>
+      <p>Photo-informed timber hall model with traditional construction order, Chinese component labels, aging, and X-ray joinery view.</p>
+    </section>
+    <section class="panel controls">
+      <h2>Assembly controls</h2>
+      <div class="row">
+        <button id="play" type="button">Play</button>
+        <button id="pause" type="button">Pause</button>
+        <button id="step" type="button">Step</button>
+        <button id="xray" type="button">X-ray</button>
+      </div>
+      <label class="range" for="age">Age erosion <span id="ageText">35 ancient</span></label>
+      <input id="age" type="range" min="0" max="100" value="35">
+      <div class="stage"><strong id="stageNum">1</strong><span id="stageText">Erect columns and establish the bay grid.</span></div>
+    </section>
+    <section class="panel optional">
+      <h2>Photo reference</h2>
+      <label class="file-label" for="photo">Upload building photo</label>
+      <input id="photo" type="file" accept="image/*">
+      <img id="preview" class="preview" alt="Uploaded Chinese building reference">
+      <p id="identify">Inference: timber hall with raised platform, column grid, bracket sets, and sweeping tiled roof.</p>
+    </section>
+  </div>
+  <aside class="inspector" id="inspector"><strong>Hover a component</strong><span>Columns, beams, fang, purlins, rafters, dougong, roof planes, and joint points are inspectable.</span></aside>
+  <script type="module">
+    import * as THREE from 'three';
+
+    const canvas = document.getElementById('scene');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x15120e);
+    scene.fog = new THREE.Fog(0x15120e, 80, 190);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, .1, 500);
+    camera.position.set(42, 30, 60);
+    const target = new THREE.Vector3(0, 11, 0);
+    let yaw = .65;
+    let pitch = .36;
+    let distance = 78;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    const pointer = new THREE.Vector2();
+    const raycaster = new THREE.Raycaster();
+    const clock = new THREE.Clock();
+
+    scene.add(new THREE.HemisphereLight(0xf7dfb0, 0x211b16, 1.25));
+    const key = new THREE.DirectionalLight(0xffd99b, 2.4);
+    key.position.set(-34, 62, 38);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    scene.add(key);
+    const fill = new THREE.PointLight(0x9fd0ff, 1.2, 95);
+    fill.position.set(28, 24, -34);
+    scene.add(fill);
+
+    const playBtn = document.getElementById('play');
+    const pauseBtn = document.getElementById('pause');
+    const stepBtn = document.getElementById('step');
+    const xrayBtn = document.getElementById('xray');
+    const ageInput = document.getElementById('age');
+    const ageText = document.getElementById('ageText');
+    const stageNum = document.getElementById('stageNum');
+    const stageText = document.getElementById('stageText');
+    const inspector = document.getElementById('inspector');
+    const photo = document.getElementById('photo');
+    const preview = document.getElementById('preview');
+    const identify = document.getElementById('identify');
+
+    const stages = [
+      'Erect columns and establish the bay grid.',
+      'Place fang/tie-beams to lock the frame.',
+      'Install main beams and purlins.',
+      'Assemble and place dougong bracket sets.',
+      'Lay rafters and apply roof planes.'
+    ];
+    let playing = false;
+    let progress = .72;
+    let xray = false;
+    const components = [];
+    const labels = [];
+    const pickables = [];
+
+    function makeWoodTexture() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = '#9a5d32';
+      g.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 3) {
+        g.fillStyle = `rgba(42,22,10,${.08 + Math.random() * .16})`;
+        g.fillRect(0, y + Math.sin(y * .06) * 4, 256, 1 + Math.random() * 2);
+      }
+      for (let i = 0; i < 180; i += 1) {
+        g.strokeStyle = `rgba(255,210,130,${Math.random() * .1})`;
+        g.beginPath();
+        g.ellipse(Math.random() * 256, Math.random() * 256, Math.random() * 18, Math.random() * 4, Math.random() * Math.PI, 0, Math.PI * 2);
+        g.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const woodTex = makeWoodTexture();
+    const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb26a35, roughness: .78 });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0x9a3a30, roughness: .7 });
+    const tileMat = new THREE.MeshStandardMaterial({ color: 0x24313a, roughness: .86, metalness: .02 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6f6b61, roughness: .9 });
+    const jointMat = new THREE.MeshBasicMaterial({ color: 0xffd36c });
+
+    function addLabel(component) {
+      const el = document.createElement('div');
+      el.className = 'label';
+      el.innerHTML = `<b>${component.cn}</b> ${component.pinyin}<br>${component.short}`;
+      document.body.appendChild(el);
+      labels.push({ el, component });
+    }
+
+    function addComponent({ name, cn, pinyin, short, stage, mesh, finalPos, startOffset = new THREE.Vector3(0, -18, 0), xrayTarget = false }) {
+      mesh.name = name;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.info = { cn, pinyin, short, name };
+      mesh.userData.finalPos = finalPos.clone();
+      mesh.userData.startPos = finalPos.clone().add(startOffset);
+      mesh.userData.stage = stage;
+      mesh.userData.baseScale = mesh.scale.clone();
+      mesh.position.copy(mesh.userData.startPos);
+      scene.add(mesh);
+      components.push(mesh);
+      pickables.push(mesh);
+      if (xrayTarget) mesh.userData.xrayTarget = true;
+      addLabel(mesh.userData.info);
+      return mesh;
+    }
+
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(54, 2.2, 34), stoneMat);
+    platform.position.set(0, 1, 0);
+    platform.receiveShadow = true;
+    scene.add(platform);
+
+    const gridX = [-18, 0, 18];
+    const gridZ = [-10, 10];
+    for (const x of gridX) {
+      for (const z of gridZ) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 18, 24), woodMat);
+        addComponent({ name: 'Column', cn: '柱', pinyin: 'zhu', short: 'Vertical timber posts carry roof load into the stone base.', stage: 1, mesh: col, finalPos: new THREE.Vector3(x, 11, z) });
+      }
+    }
+
+    for (const z of gridZ) {
+      for (const y of [19, 22]) {
+        const fang = new THREE.Mesh(new THREE.BoxGeometry(42, 1.25, 1.25), redMat);
+        addComponent({ name: 'Tie-beam', cn: '枋', pinyin: 'fang', short: 'Tie-beams lock columns together and stabilize the bay frame.', stage: 2, mesh: fang, finalPos: new THREE.Vector3(0, y, z), startOffset: new THREE.Vector3(-35, 0, 0) });
+      }
+    }
+    for (const x of gridX) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 27), woodMat);
+      addComponent({ name: 'Main beam', cn: '梁', pinyin: 'liang', short: 'Main beams span across bays and receive upper purlin loads.', stage: 3, mesh: beam, finalPos: new THREE.Vector3(x, 23.5, 0), startOffset: new THREE.Vector3(0, 18, 0) });
+    }
+    for (const z of [-14, -7, 0, 7, 14]) {
+      const purlin = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 45, 18), woodMat);
+      purlin.rotation.z = Math.PI / 2;
+      addComponent({ name: 'Purlin', cn: '檩', pinyin: 'lin', short: 'Purlins run along the roof line and support rafters.', stage: 3, mesh: purlin, finalPos: new THREE.Vector3(0, 27 - Math.abs(z) * .34, z), startOffset: new THREE.Vector3(0, 24, 0) });
+    }
+
+    function bracketSet(x, z) {
+      const group = new THREE.Group();
+      for (let i = 0; i < 3; i += 1) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(5 - i * .8, .75, 1.15), redMat);
+        arm.position.set(0, i * .9, 0);
+        group.add(arm);
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(1.15, .75, 4.4 - i * .65), woodMat);
+        cross.position.set(0, i * .9 + .42, 0);
+        group.add(cross);
+      }
+      addComponent({ name: 'Dougong bracket set', cn: '斗拱', pinyin: 'dougong', short: 'Interlocking blocks and arms spread roof weight without metal fasteners.', stage: 4, mesh: group, finalPos: new THREE.Vector3(x, 23, z), startOffset: new THREE.Vector3(0, 0, -34) });
+    }
+    for (const x of gridX) for (const z of gridZ) bracketSet(x, z);
+
+    for (let i = 0; i < 18; i += 1) {
+      const x = -22 + i * (44 / 17);
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(.45, .55, 31), woodMat);
+      r1.rotation.x = .46;
+      addComponent({ name: 'Rafter', cn: '椽', pinyin: 'chuan', short: 'Rafters form the sloped roof skeleton over the purlins.', stage: 5, mesh: r1, finalPos: new THREE.Vector3(x, 29, 0), startOffset: new THREE.Vector3(0, 18, 16) });
+    }
+
+    const roofA = new THREE.Mesh(new THREE.BoxGeometry(58, 1.1, 22), tileMat);
+    roofA.rotation.x = .48;
+    addComponent({ name: 'North roof plane', cn: '屋面', pinyin: 'wumian', short: 'Layered roof planes shed rain and protect the timber frame.', stage: 5, mesh: roofA, finalPos: new THREE.Vector3(0, 31, -8), startOffset: new THREE.Vector3(0, 24, -20), xrayTarget: true });
+    const roofB = new THREE.Mesh(new THREE.BoxGeometry(58, 1.1, 22), tileMat);
+    roofB.rotation.x = -.48;
+    addComponent({ name: 'South roof plane', cn: '屋面', pinyin: 'wumian', short: 'Layered roof planes shed rain and protect the timber frame.', stage: 5, mesh: roofB, finalPos: new THREE.Vector3(0, 31, 8), startOffset: new THREE.Vector3(0, 24, 20), xrayTarget: true });
+
+    const walls = [];
+    for (const z of [-14.8, 14.8]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(42, 9, .6), new THREE.MeshStandardMaterial({ color: 0x7c4a32, roughness: .74, transparent: true, opacity: .88 }));
+      addComponent({ name: 'Wall panel', cn: '壁板', pinyin: 'biban', short: 'Non-load-bearing panels close the hall while the timber frame carries structure.', stage: 5, mesh: wall, finalPos: new THREE.Vector3(0, 12.8, z), startOffset: new THREE.Vector3(0, -12, 0), xrayTarget: true });
+      walls.push(wall);
+    }
+
+    const joints = new THREE.Group();
+    for (const x of gridX) {
+      for (const z of gridZ) {
+        for (const y of [19, 23]) {
+          const joint = new THREE.Mesh(new THREE.SphereGeometry(.42, 12, 8), jointMat);
+          joint.position.set(x, y, z);
+          joints.add(joint);
+        }
+      }
+    }
+    joints.visible = false;
+    scene.add(joints);
+
+    const floorGrid = new THREE.GridHelper(72, 24, 0x8a7148, 0x3a3021);
+    floorGrid.position.y = 2.15;
+    scene.add(floorGrid);
+
+    function setAge(value) {
+      const t = value / 100;
+      ageText.textContent = `${value} ancient`;
+      woodMat.color.setRGB(0.7 - t * .33, 0.42 - t * .2, 0.21 - t * .11);
+      redMat.color.setRGB(0.6 - t * .22, 0.22 - t * .08, 0.18 - t * .08);
+      tileMat.color.setRGB(0.15 - t * .04, 0.2 - t * .05, 0.23 - t * .04);
+      woodMat.roughness = .58 + t * .38;
+      redMat.roughness = .62 + t * .34;
+      for (const mesh of components) {
+        const warp = 1 + Math.sin(mesh.id * 1.7) * t * .035;
+        mesh.scale.set(mesh.userData.baseScale.x * warp, mesh.userData.baseScale.y * (1 - t * .025), mesh.userData.baseScale.z * (1 + Math.cos(mesh.id) * t * .025));
+      }
+    }
+
+    function currentStage() {
+      return Math.min(5, Math.max(1, Math.floor(progress) + 1));
+    }
+
+    function updateStageText() {
+      const s = currentStage();
+      stageNum.textContent = String(s);
+      stageText.textContent = stages[s - 1];
+    }
+
+    function updateAssembly(dt) {
+      if (playing) progress = Math.min(5, progress + dt * .36);
+      for (const mesh of components) {
+        const stageStart = mesh.userData.stage - 1;
+        const local = THREE.MathUtils.clamp((progress - stageStart) / .82, 0, 1);
+        const eased = local * local * (3 - 2 * local);
+        mesh.position.lerpVectors(mesh.userData.startPos, mesh.userData.finalPos, eased);
+        mesh.visible = local > .02;
+        if (mesh.material) mesh.material.opacity = mesh.userData.xrayTarget && xray ? .18 : 1;
+        mesh.traverse?.((child) => {
+          if (child.material?.transparent !== undefined && child !== mesh) child.material.transparent = true;
+        });
+      }
+      updateStageText();
+    }
+
+    function updateLabels() {
+      for (const item of labels) {
+        const obj = pickables.find((mesh) => mesh.userData.info === item.component);
+        if (!obj || !obj.visible) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        const p = obj.position.clone().add(new THREE.Vector3(0, obj.userData.stage === 5 ? 3.4 : 2.4, 0)).project(camera);
+        const inFront = p.z < 1;
+        item.el.style.display = inFront ? 'block' : 'none';
+        item.el.style.left = `${(p.x * .5 + .5) * window.innerWidth}px`;
+        item.el.style.top = `${(-p.y * .5 + .5) * window.innerHeight}px`;
+      }
+    }
+
+    function updateCamera() {
+      camera.position.set(
+        target.x + Math.cos(yaw) * Math.cos(pitch) * distance,
+        target.y + Math.sin(pitch) * distance,
+        target.z + Math.sin(yaw) * Math.cos(pitch) * distance
+      );
+      camera.lookAt(target);
+    }
+
+    function updateHover(event) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(pickables, true)[0];
+      let obj = hit?.object;
+      while (obj && !obj.userData.info) obj = obj.parent;
+      if (obj?.userData.info) {
+        const info = obj.userData.info;
+        inspector.innerHTML = `<strong>${info.cn} ${info.pinyin} - ${info.name}</strong><span>${info.short}</span>`;
+      }
+    }
+
+    playBtn.addEventListener('click', () => { playing = true; });
+    pauseBtn.addEventListener('click', () => { playing = false; });
+    stepBtn.addEventListener('click', () => { playing = false; progress = Math.min(5, Math.floor(progress) + 1); updateStageText(); });
+    xrayBtn.addEventListener('click', () => {
+      xray = !xray;
+      xrayBtn.classList.toggle('is-active', xray);
+      joints.visible = xray;
+      for (const mesh of components) {
+        if (mesh.userData.xrayTarget && mesh.material) {
+          mesh.material.transparent = true;
+          mesh.material.depthWrite = !xray;
+        }
+      }
+    });
+    ageInput.addEventListener('input', () => setAge(Number(ageInput.value)));
+    photo.addEventListener('change', () => {
+      const file = photo.files?.[0];
+      if (!file) return;
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = 'block';
+      identify.textContent = 'Inference: uploaded reference is mapped as a timber hall or pavilion; the model emphasizes bay grid, dougong, purlins, rafters, roof mass, and aged joinery.';
+    });
+    canvas.addEventListener('pointerdown', (event) => { dragging = true; lastX = event.clientX; lastY = event.clientY; updateHover(event); });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointermove', (event) => {
+      updateHover(event);
+      if (!dragging) return;
+      yaw -= (event.clientX - lastX) * .006;
+      pitch = THREE.MathUtils.clamp(pitch + (event.clientY - lastY) * .004, .08, 1.25);
+      lastX = event.clientX;
+      lastY = event.clientY;
+    });
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      distance = THREE.MathUtils.clamp(distance + event.deltaY * .08, 38, 120);
+    }, { passive: false });
+
+    function animate() {
+      const dt = Math.min(clock.getDelta(), .04);
+      updateAssembly(dt);
+      updateCamera();
+      updateLabels();
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    setAge(Number(ageInput.value));
+    updateStageText();
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Low Poly World — Inkling Benchmark</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+body{margin:0;overflow:hidden;background:#0d0a12;color:#eee;font-family:system-ui,sans-serif;}
+#canvas{display:block;}
+.hud{position:fixed;top:1rem;right:1rem;background:rgba(0,0,0,0.75);padding:0.75rem 1rem;border-radius:10px;font-size:0.8rem;line-height:1.5;border:1px solid rgba(255,255,255,0.1);box-shadow:0 4px 20px rgba(0,0,0,0.5);}
+.hud b{color:#ffd8a0;}
+.controls{position:fixed;bottom:1rem;left:1rem;background:rgba(0,0,0,0.6);padding:0.6rem 1rem;border-radius:8px;font-size:0.75rem;color:#ccc;border:1px solid rgba(255,255,255,0.08);}
+</style>
+</head>
+<body>
+<div id="canvas"></div>
+<div class="hud"><b>Low Poly World</b><br>FPS: <span id="fps">--</span><br>Compass: N <span id="compass">E</span> W<br>Materials: <span id="inv">0</span></div>
+<div class="controls">WASD move · Drag look · E harvest · C craft · F fly</div>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a0f2e);
+scene.fog = new THREE.FogExp2(0x442266, 0.018);
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 120);
+camera.position.set(0, 2.5, 8);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.getElementById('canvas').appendChild(renderer.domElement);
+
+const sun = new THREE.DirectionalLight(0xffaa66, 1.4);
+sun.position.set(10, 20, 5);
+scene.add(sun);
+scene.add(new THREE.AmbientLight(0x7766aa, 0.55));
+
+// Ground
+const groundGeo = new THREE.PlaneGeometry(80, 80, 40, 40);
+const groundMat = new THREE.MeshLambertMaterial({color: 0x3a6b55, flatShading: true});
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.position.y = -0.3;
+scene.add(ground);
+
+// Water
+const water = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshPhongMaterial({color: 0x2a6aaa, transparent:true, opacity:0.7, shininess:80}));
+water.rotation.x = -Math.PI/2;
+water.position.set(18, 0.1, 12);
+scene.add(water);
+
+// Island hills
+function hill(x, z, r, h){
+  const mesh = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8, 1), new THREE.MeshLambertMaterial({color: 0x557755, flatShading:true}));
+  mesh.position.set(x, h/2 - 0.3, z); scene.add(mesh);
+}
+hill(-12, -10, 6, 4);
+hill(10, 14, 5, 3.5);
+
+// Trees
+const trunkGeo = new THREE.CylinderGeometry(0.3, 0.35, 1.2, 6);
+const trunkMat = new THREE.MeshLambertMaterial({color: 0x5a3a22, flatShading:true});
+const leafGeo = new THREE.ConeGeometry(1, 2.5, 7);
+const leafMat = new THREE.MeshLambertMaterial({color: 0x228833, flatShading:true});
+for(let i=0;i<22;i++){
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  trunk.position.y = 0.6; tree.add(trunk);
+  const leaf = new THREE.Mesh(leafGeo, leafMat);
+  leaf.position.y = 2.2; tree.add(leaf);
+  tree.position.set((Math.random()-0.5)*50 + 2, 0, (Math.random()-0.5)*45 - 5);
+  scene.add(tree);
+}
+
+// Path
+const pathMat = new THREE.MeshLambertMaterial({color: 0x8a7a55, flatShading:true});
+const path = new THREE.Mesh(new THREE.BoxGeometry(18, 0.1, 1.5), pathMat);
+path.position.set(0, 0.05, 0); scene.add(path);
+
+// Workbench
+const bench = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.6), new THREE.MeshLambertMaterial({color: 0x7a5a3a, flatShading:true}));
+bench.position.set(-4, 0.4, 2); scene.add(bench);
+
+// Sky gradient via background and fog
+
+let fly = false; let inv = 0; let lastTime = performance.now();
+function animate(){
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = (now - lastTime)/1000; lastTime = now;
+  renderer.render(scene, camera);
+  document.getElementById('fps').textContent = Math.round(1/dt);
+}
+animate();
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+</script>
+</body>
+</html>
