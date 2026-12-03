@@ -2,7 +2,7 @@
 
 Superbench is a visual benchmark suite for comparing how AI models turn the same creative brief into an interactive result. Every model receives the same prompt. The committed artifacts make the comparison inspectable instead of relying on a single score or a hand-picked screenshot.
 
-The live showcase is available at [Superbash Learn](https://superbashlearn.com/benchmarks/).
+The live showcase is available at [Superbash Learn](https://superbash.ai/benchmarks/).
 
 ## What's here
 
@@ -10,6 +10,8 @@ The live showcase is available at [Superbash Learn](https://superbashlearn.com/b
 - `BENCHMARK-PROMPT.md` — the suite-level brief and evaluation frame.
 - `benchmarks/` — the published result for each prompt/model pair, including its `manifest.json` and rendered output when available.
 - `benchmarks/art/` — the cover artwork used in the showcase.
+
+The original five prompts and suite brief are in [versions/0.1](versions/0.1).
 
 ## Use the suite
 
